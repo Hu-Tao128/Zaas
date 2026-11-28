@@ -1,4 +1,5 @@
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Cargando } from '../components/catalogo/CatalogoUI';
 import { useComunicacionResource } from '../hooks/useComunicacionResource';
 import { formatDinero, formatFecha } from './catalogo/catalogoUtils';
 
@@ -58,7 +59,7 @@ const vistas = {
     ],
   },
   usuarios: {
-    titulo: 'Usuarios y permisos',
+    titulo: 'Usuarios y roles',
     descripcion: 'Consulta las cuentas registradas y el rol asignado a cada usuario.',
     filtro: 'Rol',
     opciones: ['cliente', 'desarrollador', 'admin'],
@@ -75,7 +76,7 @@ function Listado({ modulo, vista, filtro, pagina, cambiarPagina, regreso }) {
   const params = new URLSearchParams({ [vista.filtro.toLowerCase()]: filtro, page: pagina, per_page: 10 });
   const { result, loading, error, reload } = useComunicacionResource(`/admin/${modulo}?${params}`);
 
-  if (loading) return <p role="status">Cargando registros…</p>;
+  if (loading) return <Cargando />;
   if (error) return <div className="alert alert-danger" role="alert">
     <p>{error}</p>
     <button className="btn btn-secondary" type="button" onClick={reload}>Reintentar</button>

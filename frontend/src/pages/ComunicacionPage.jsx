@@ -3,6 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { guardar } from '../services/comunicacionService';
 import { useComunicacionResource as useResource } from '../hooks/useComunicacionResource';
 import Navbar from '../components/Navbar';
+import { Cargando } from '../components/catalogo/CatalogoUI';
 import './catalogo/catalogo.css';
 import './comunicacion.css';
 
@@ -46,7 +47,7 @@ function Collection({ resource, empty, children }) {
       <span>{resource.result ? `${resource.result.meta.total} registros` : ''}</span>
       <button type="button" onClick={resource.reload} disabled={resource.loading}>Recargar</button>
     </div>
-    {resource.loading && <p role="status">Cargando…</p>}
+    {resource.loading && <Cargando />}
     {resource.error && <p className="comm-error" role="alert">{resource.error}</p>}
     {!resource.loading && resource.result && (
       resource.result.data.length ? children(resource.result.data) : <p className="comm-empty">{empty}</p>
@@ -73,7 +74,7 @@ function ContractSelector({ value, onChange, finalized = false }) {
           <option key={c.id} value={c.id}>#{c.id} · {c.contraparte.nombre} · {c.estado}</option>)}
       </select>
     </label>
-    {resource.loading && <p role="status">Cargando contratos…</p>}
+    {resource.loading && <Cargando />}
     {resource.error && <p className="comm-error" role="alert">{resource.error}
       <button type="button" onClick={resource.reload}>Reintentar</button></p>}
     {resource.result?.data.length === 0 && <p className="comm-empty">Todavía no tienes contratos.</p>}
@@ -259,17 +260,20 @@ export default function ComunicacionPage() {
 function Comunicacion({ tab, contract, onChangeTab }) {
   const session = useResource('/sesion');
   const me = session.result?.data;
+  const esAdmin = me?.tipo_usuario === 'admin';
+  if (esAdmin) return <Navigate to="/dashboard" replace />;
   return <div className="catalogo-app comm-page">
     <Navbar usuario={me} />
-    <header className="comm-header"><div><Link to="/">← Inicio de Zaas</Link>
-      <h1>Comunicación</h1><p>Mensajes, solicitudes de demo y calificaciones.</p></div>
+    <header className="comm-header"><div><Link to={esAdmin ? '/dashboard' : '/'}>← Inicio de Zaas</Link>
+      <h1>{esAdmin ? 'Mensajes' : 'Comunicación'}</h1>
+      <p>{esAdmin ? 'Consulta tus conversaciones.' : 'Mensajes, solicitudes de demo y calificaciones.'}</p></div>
       {me && <span className="comm-badge">{me.tipo_usuario === 'admin' ? 'Administrador' : me.tipo_usuario}</span>}
     </header>
-    <nav className="comm-tabs" aria-label="Secciones de comunicación">{Object.entries(TABS).map(([id, label]) =>
+    {me && !esAdmin && <nav className="comm-tabs" aria-label="Secciones de comunicación">{Object.entries(TABS).map(([id, label]) =>
       <button key={id} type="button" aria-current={tab === id ? 'page' : undefined}
-        onClick={() => onChangeTab(id)}>{label}</button>)}</nav>
+        onClick={() => onChangeTab(id)}>{label}</button>)}</nav>}
     <main className="comm-content">
-      {session.loading && <p role="status">Cargando tu sesión…</p>}
+      {session.loading && <Cargando />}
       {session.error && <section className="comm-panel"><p className="comm-error" role="alert">{session.error}</p>
         <button type="button" onClick={session.reload}>Reintentar</button> <Link to="/login">Ir a iniciar sesión</Link></section>}
       {me && <div key={`${tab}-${contract}`}>

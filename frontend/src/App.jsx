@@ -1,12 +1,16 @@
+import { Fragment } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { NotificacionesProvider } from './context/NotificacionesContext';
+import { PageLoadingProvider } from './context/PageLoadingContext';
 import { CatalogoProvider, useCatalogo } from './context/CatalogoContext';
 import CatalogoLayout from './components/catalogo/CatalogoLayout';
+import { Cargando } from './components/catalogo/CatalogoUI';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ComunicacionPage from './pages/ComunicacionPage';
 import AdminPage from './pages/AdminPage';
+import AdminDashboard from './pages/AdminDashboard';
 import AgenteChatPage from './pages/AgenteChatPage';
 import CatalogoIndexPage from './pages/catalogo/CatalogoIndexPage';
 import DetalleProyectoPage from './pages/catalogo/DetalleProyectoPage';
@@ -35,8 +39,8 @@ import './pages/contratos/contratos.css';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return <div>Cargando...</div>;
-  return user ? children : <Navigate to="/login" />;
+  if (loading) return <Cargando />;
+  return user ? <Fragment key={user.uid}>{children}</Fragment> : <Navigate to="/login" />;
 }
 
 function RoleRoute({ roles, children }) {
@@ -47,6 +51,17 @@ function RoleRoute({ roles, children }) {
 const soDesarrollador = (elemento) => <RoleRoute roles={['desarrollador']}>{elemento}</RoleRoute>;
 const soCliente = (elemento) => <RoleRoute roles={['cliente']}>{elemento}</RoleRoute>;
 
+function Inicio() {
+  const { usuario } = useCatalogo();
+  return usuario.tipo_usuario === 'admin' ? <Navigate to="/dashboard" replace /> : <CatalogoIndexPage />;
+}
+
+function ListadoParticipante({ children, modulo }) {
+  const { usuario } = useCatalogo();
+  const destino = modulo === 'catalogo' ? '/admin#catalogo-admin' : `/admin?modulo=${modulo}`;
+  return usuario.tipo_usuario === 'admin' ? <Navigate to={destino} replace /> : children;
+}
+
 // Las URLs antiguas (/catalogo/...) y el redirect que aún devuelve el login ("/catalogo/")
 // se llevan a su equivalente en la raíz, conservando la búsqueda (?q=...).
 function RedirigirDesdeCatalogo() {
@@ -56,6 +71,11 @@ function RedirigirDesdeCatalogo() {
 }
 
 function CatalogoArea() {
+  const { usuario } = useAuth();
+  const { pathname } = useLocation();
+  if (usuario?.tipo_usuario === 'admin' && pathname === '/') {
+    return <Navigate to="/dashboard" replace />;
+  }
   return (
     <ProtectedRoute>
       <CatalogoProvider>
@@ -74,18 +94,19 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/registro" element={<RegisterPage />} />
             <Route path="/comunicacion" element={
-              <ProtectedRoute><ComunicacionPage /></ProtectedRoute>
+              <ProtectedRoute><PageLoadingProvider><ComunicacionPage /></PageLoadingProvider></ProtectedRoute>
             } />
-            <Route path="/admin" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute><PageLoadingProvider><AdminPage /></PageLoadingProvider></ProtectedRoute>} />
+            <Route path="/dashboard" element={<ProtectedRoute><PageLoadingProvider><AdminDashboard /></PageLoadingProvider></ProtectedRoute>} />
             <Route path="/catalogo/*" element={<RedirigirDesdeCatalogo />} />
             <Route path="/" element={<CatalogoArea />}>
-              <Route index element={<CatalogoIndexPage />} />
+              <Route index element={<Inicio />} />
               <Route path="proyecto/nuevo" element={soDesarrollador(<ProyectoFormPage />)} />
               <Route path="proyecto/:id" element={<DetalleProyectoPage />} />
               <Route path="proyecto/:id/editar" element={soDesarrollador(<ProyectoFormPage />)} />
               <Route path="proyecto/:id/demo" element={<DemoFormPage />} />
               <Route path="mis-productos" element={soDesarrollador(<MisProductosPage />)} />
-              <Route path="ofertas" element={<OfertasPage />} />
+              <Route path="ofertas" element={<ListadoParticipante modulo="catalogo"><OfertasPage /></ListadoParticipante>} />
               <Route path="oferta/nueva" element={soCliente(<OfertaFormPage />)} />
               <Route path="oferta/:id" element={<DetalleOfertaPage />} />
               <Route path="oferta/:id/editar" element={soCliente(<OfertaFormPage />)} />
@@ -93,11 +114,11 @@ export default function App() {
               <Route path="mis-ofertas" element={soCliente(<MisOfertasPage />)} />
               <Route path="mis-postulaciones" element={soDesarrollador(<MisPostulacionesPage />)} />
               <Route path="postulacion/:id" element={<DetallePostulacionPage />} />
-              <Route path="contratos" element={<ContratosList />} />
-              <Route path="contratos/nuevo" element={<ContratoForm />} />
+              <Route path="contratos" element={<ListadoParticipante modulo="contratos"><ContratosList /></ListadoParticipante>} />
+              <Route path="contratos/nuevo" element={soCliente(<ContratoForm />)} />
               <Route path="contratos/:id" element={<ContratoDetalle />} />
               <Route path="contratos/:id/pagos" element={<PagosContratoPage />} />
-              <Route path="agente" element={<AgenteChatPage />} />
+              <Route path="agente" element={<RoleRoute roles={['admin']}><AgenteChatPage /></RoleRoute>} />
               <Route path="disputas" element={<DisputasPage />} />
               <Route path="disputas/:id" element={<DisputaDetallePage />} />
               <Route path="notificaciones" element={<NotificacionesPage />} />

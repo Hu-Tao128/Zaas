@@ -77,6 +77,8 @@ def enviar_mensaje(conversacion, usuario, contenido):
 
 
 def registrar_calificacion(contrato, usuario, puntaje, comentarios=''):
+    if usuario.tipo_usuario == 'admin':
+        raise ErrorComunicacion('El administrador no puede calificar contratos.', 403)
     verificar_participante(contrato, usuario)
     if contrato.estado != 'finalizado':
         raise ErrorComunicacion('Solo se pueden calificar contratos finalizados.', 409)

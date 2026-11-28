@@ -15,6 +15,7 @@ from app.contratos.models import Contrato, Entregable
 from app.catalogo.models import OfertaTrabajo, Proyecto, SolicitudDemo
 from app.comunicacion.models import Conversacion, Mensaje, Notificacion, Calificacion, Incidencia
 from app.comunicacion.errors import IncidenciaError
+from app.comunicacion.dashboard import actividad_dashboard
 from app.pagos.models import Disputa, Pago
 from app.comunicacion.services import (
     ErrorComunicacion, verificar_participante, obtener_conversacion, enviar_mensaje,
@@ -182,7 +183,11 @@ def sesion():
 def resumen_admin():
     por_estado = dict(db.session.execute(db.select(
         Incidencia.estado, db.func.count(Incidencia.id)).group_by(Incidencia.estado)).all())
-    recientes = db.session.scalars(db.select(Incidencia).order_by(Incidencia.id.desc()).limit(5)).all()
+    recientes = db.session.scalars(db.select(Incidencia).options(
+        selectinload(Incidencia.contrato).options(
+            selectinload(Contrato.producto), selectinload(Contrato.encargo),
+        ),
+    ).order_by(Incidencia.id.desc()).limit(5)).all()
     return jsonify(data={
         'usuario': persona(current_user) | {'tipo_usuario': current_user.tipo_usuario},
         'incidencias': {
@@ -191,6 +196,30 @@ def resumen_admin():
             'resueltas': sum(por_estado.get(estado, 0) for estado in ('resuelta', 'cerrada')),
         },
         'recientes': [incidencia_json(item) for item in recientes],
+    })
+
+
+@comunicacion_api.get('/admin/dashboard')
+@requiere_admin
+def dashboard_admin():
+    periodo = request.args.get('periodo', 'semana')
+    if periodo not in ('semana', 'mes', 'anio'):
+        raise ErrorComunicacion('Elige un periodo semanal, mensual o anual.')
+    indicadores = db.session.execute(db.select(
+        db.select(db.func.count(Usuario.id)).scalar_subquery().label('usuarios'),
+        db.select(db.func.count(SolicitudDemo.id)).scalar_subquery().label('demos'),
+        db.select(db.func.count(Contrato.id)).where(
+            Contrato.estado.in_(('aceptado', 'en_progreso', 'entregado')),
+            Contrato.rechazado.is_(False),
+        ).scalar_subquery().label('contratos_activos'),
+        db.select(db.func.count(Incidencia.id)).where(
+            Incidencia.estado.in_(('abierta', 'en_proceso')),
+        ).scalar_subquery().label('incidencias_pendientes'),
+    )).mappings().one()
+    return jsonify(data={
+        'usuario': persona(current_user) | {'tipo_usuario': current_user.tipo_usuario},
+        'indicadores': dict(indicadores),
+        'actividad': actividad_dashboard(periodo),
     })
 
 
