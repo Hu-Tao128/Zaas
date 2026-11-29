@@ -1,22 +1,24 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCatalogo } from '../../context/CatalogoContext';
 import { useApi } from '../../hooks/useApi';
 import { catalogoApi } from '../../services/catalogoApi';
 import { AlertaError, Cargando, ErrorCard, FormField, ChipSelector } from '../../components/catalogo/CatalogoUI';
 import GaleriaProyecto from './GaleriaProyecto';
+import { subirImagen } from '../../services/cloudinary';
+import ImagenesNuevas from './ImagenesNuevas';
 
 export default function ProyectoFormPage() {
   const { id } = useParams();
   const editar = Boolean(id);
   const { data, loading, error } = useApi(editar ? () => catalogoApi.proyecto(id) : null, [id]);
 
-  if (editar && loading) return <Cargando />;
   if (editar && error) return <ErrorCard error={error} volverA="/mis-productos" volverTexto="Volver a mis productos" />;
+  if (editar && (loading || !data)) return <Cargando />;
   if (editar && !data.es_dueno) {
     return <ErrorCard error={new Error('No tienes permiso para editar este proyecto.')} volverA={`/proyecto/${id}`} volverTexto="Volver al proyecto" />;
   }
-  return <ProyectoForm proyecto={data?.proyecto || null} />;
+  return <ProyectoForm key={id ?? 'nuevo'} proyecto={data?.proyecto || null} />;
 }
 
 function ProyectoForm({ proyecto }) {
@@ -35,6 +37,8 @@ function ProyectoForm({ proyecto }) {
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [archivos, setArchivos] = useState([]);
+  const { state } = useLocation();
 
   function actualizarCampo(event) {
     const { name, value, type, checked } = event.target;
@@ -74,22 +78,40 @@ function ProyectoForm({ proyecto }) {
     setErrorGeneral('');
     if (!validar()) return;
     setEnviando(true);
+
+    let respuesta;
     try {
-      const respuesta = editar
+      respuesta = editar
         ? await catalogoApi.editarProyecto(proyecto.id, datos)
         : await catalogoApi.crearProyecto(datos);
-      navigate(`/proyecto/${respuesta.proyecto.id}`, { state: { mensaje: respuesta.mensaje } });
     } catch (err) {
       setErrores(err.errores || {});
       setErrorGeneral(err.message);
       setEnviando(false);
+      return;
     }
+
+    const id = respuesta.proyecto.id;
+    if (!editar && archivos.length > 0) {
+      try {
+        const subidas = await Promise.all(archivos.map(subirImagen));
+        await catalogoApi.agregarImagenes(id, subidas);
+      } catch {
+        // El proyecto ya existe: se lleva a editar para reintentar solo las imágenes.
+        navigate(`/proyecto/${id}/editar`, {
+          state: { aviso: 'Proyecto publicado, pero no se pudieron subir las imágenes. Puedes agregarlas aquí.' },
+        });
+        return;
+      }
+    }
+    navigate(`/proyecto/${id}`, { state: { mensaje: respuesta.mensaje } });
   }
 
   return (
     <div className="card catalogo-form-card">
       <h2>{editar ? 'Editar Proyecto' : 'Nuevo Proyecto'}</h2>
       <AlertaError>{errorGeneral}</AlertaError>
+      {state?.aviso && <div className="alert alert-warning" role="status">{state.aviso}</div>}
       <form onSubmit={handleSubmit} noValidate>
         <FormField label="Título" name="titulo" error={errores.titulo}>
           <input id="titulo" name="titulo" value={datos.titulo} onChange={actualizarCampo} maxLength={200} required />
@@ -155,12 +177,15 @@ function ProyectoForm({ proyecto }) {
           <input id="demo_habilitada" name="demo_habilitada" type="checkbox" checked={datos.demo_habilitada} onChange={actualizarCampo} />
           <label htmlFor="demo_habilitada">Habilitar demo</label>
         </div>
+        {!editar && (
+          <ImagenesNuevas archivos={archivos} onChange={setArchivos} deshabilitado={enviando} />
+        )}
         <div className="catalogo-actions">
           <button type="submit" className="btn btn-primary" disabled={enviando}>{enviando ? 'Guardando...' : 'Guardar'}</button>
           <Link to="/mis-productos" className="btn btn-secondary">Cancelar</Link>
         </div>
       </form>
-      {editar && <GaleriaProyecto proyectoId={proyecto.id} inicial={proyecto.imagenes} />}
+       {editar && <GaleriaProyecto proyectoId={proyecto.id} inicial={proyecto.imagenes} />}
     </div>
   );
 }

@@ -18,3 +18,8 @@ export async function subirImagen(archivo) {
 export function miniatura(url, ancho = 300, alto = 200) {
   return url.replace('/upload/', `/upload/w_${ancho},h_${alto},c_fill,q_auto,f_auto/`);
 }
+
+// Versión grande para la imagen principal (sin recortar).
+export function grande(url, ancho = 1200) {
+  return url.replace('/upload/', `/upload/w_${ancho},c_limit,q_auto,f_auto/`);
+}

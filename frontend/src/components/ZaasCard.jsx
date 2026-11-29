@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
+lauimport { Link } from 'react-router-dom';
 import { formatDinero, formatFecha, recortar } from '../pages/catalogo/catalogoUtils';
+import { miniatura } from '../services/cloudinary';
 
 /**
  * Componente Card reutilizable para Zaas con variantes para:
@@ -38,6 +39,38 @@ function ProyectoCard({ proyecto }) {
       className="card zaas-card zaas-card--proyecto"
       aria-labelledby={tituloId}
     >
+      <Link
+             to={`/proyecto/${proyecto.id}`}
+             className="zaas-card-portada-link"
+             tabIndex={-1}
+             aria-hidden="true"
+           >
+             {proyecto.portada ? (
+               <img
+                 src={miniatura(proyecto.portada, 600, 360)}
+                 alt=""
+                 loading="lazy"
+                 className="zaas-card-portada"
+               />
+             ) : (
+               <div className="zaas-card-portada zaas-card-portada--vacia">
+                 <svg
+                   width="36"
+                   height="36"
+                   viewBox="0 0 24 24"
+                   fill="none"
+                   stroke="currentColor"
+                   strokeWidth="1.5"
+                   strokeLinecap="round"
+                   strokeLinejoin="round"
+                 >
+                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                   <circle cx="8.5" cy="8.5" r="1.5" />
+                   <polyline points="21 15 16 10 5 21" />
+                 </svg>
+               </div>
+             )}
+           </Link>
       {/* Encabezado superior con insignias semánticas: Garantía Escrow y Demo */}
       <div className="zaas-card-top-bar">
         {/* Insignia Escrow Profesional */}

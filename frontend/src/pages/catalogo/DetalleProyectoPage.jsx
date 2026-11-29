@@ -6,7 +6,7 @@ import { useApi } from '../../hooks/useApi';
 import { catalogoApi } from '../../services/catalogoApi';
 import { AlertaError, Badge, BadgeEstado, Cargando, ErrorCard } from '../../components/catalogo/CatalogoUI';
 import { formatDinero, formatFecha, urlContratarProyecto } from './catalogoUtils';
-
+import GaleriaVista from './GaleriaVista';
 /**
  * Vista de Detalles del Proyecto SaaS refactorizada.
  * Implementa un layout de dos columnas, jerarquía visual de alto contraste,
@@ -67,13 +67,9 @@ export default function DetalleProyectoPage() {
         {/* Columna Principal (Izquierda) */}
         <section className="proyecto-detalle-main" aria-label="Información principal del SaaS">
           {/* Contenedor de Portada o Previsualización Estética */}
-          <div className="proyecto-cover-wrapper">
-            {proyecto.imagen_url ? (
-              <img
-                src={proyecto.imagen_url}
-                alt={`Captura de pantalla de la plataforma ${proyecto.titulo}`}
-                className="proyecto-cover-image"
-              />
+          <div className={`proyecto-cover-wrapper${proyecto.imagenes?.length > 0 ? ' proyecto-cover-wrapper--galeria' : ''}`}>
+            {proyecto.imagenes?.length > 0 ? (
+              <GaleriaVista imagenes={proyecto.imagenes} />
             ) : (
               <div className="proyecto-cover-fallback" role="img" aria-label={`Previsualización gráfica de ${proyecto.titulo}`}>
                 {/* Patrón SVG decorativo usando Rojo suave (#F87171) y Gris claro (#F5F5F5) */}

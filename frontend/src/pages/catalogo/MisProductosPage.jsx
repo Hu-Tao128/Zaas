@@ -6,6 +6,7 @@ import { catalogoApi } from '../../services/catalogoApi';
 import { AlertaError, Badge, BadgeEstado, Cargando, EmptyCard, ErrorCard } from '../../components/catalogo/CatalogoUI';
 import { PlusIcon } from '../../components/icons';
 import { formatDinero, formatFecha } from './catalogoUtils';
+import { miniatura } from '../../services/cloudinary';
 
 export default function MisProductosPage() {
   const location = useLocation();
@@ -73,7 +74,21 @@ export default function MisProductosPage() {
             <tbody>
               {misProyectos.map((proyecto) => (
                 <tr key={proyecto.id}>
-                  <td><Link to={`/proyecto/${proyecto.id}`}>{proyecto.titulo}</Link></td>
+                  <td>
+                    <div className="mis-productos-titulo">
+                      {proyecto.portada ? (
+                        <img
+                          src={miniatura(proyecto.portada, 96, 64)}
+                          alt=""
+                          loading="lazy"
+                          className="mis-productos-miniatura"
+                        />
+                      ) : (
+                        <span className="mis-productos-miniatura mis-productos-miniatura--vacia" aria-hidden="true" />
+                      )}
+                      <Link to={`/proyecto/${proyecto.id}`}>{proyecto.titulo}</Link>
+                    </div>
+                  </td>
                   <td>
                     {proyecto.categorias.map((item) => <Badge key={`c-${item.id}`} variant="info">{item.nombre}</Badge>)}
                     {proyecto.tecnologias.map((item) => <Badge key={`t-${item.id}`}>{item.nombre}</Badge>)}
