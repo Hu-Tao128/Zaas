@@ -1,4 +1,4 @@
-lauimport { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { formatDinero, formatFecha, recortar } from '../pages/catalogo/catalogoUtils';
 import { miniatura } from '../services/cloudinary';
 
