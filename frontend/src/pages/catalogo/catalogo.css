@@ -3496,3 +3496,20 @@
   border-color: var(--zaas-primary);
   color: #fff;
 }
+
+/* Galería de imágenes en el formulario de proyecto */
+.galeria-proyecto { margin-top: 24px; }
+.galeria-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.galeria-item { position: relative; margin: 0; }
+.galeria-item img { width: 100%; border-radius: 8px; display: block; }
+.galeria-item figcaption { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.galeria-badge {
+  position: absolute; top: 8px; left: 8px;
+  background: #2563eb; color: #fff;
+  padding: 2px 10px; border-radius: 999px; font-size: 0.75rem;
+}

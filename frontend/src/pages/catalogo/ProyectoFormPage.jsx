@@ -4,6 +4,7 @@ import { useCatalogo } from '../../context/CatalogoContext';
 import { useApi } from '../../hooks/useApi';
 import { catalogoApi } from '../../services/catalogoApi';
 import { AlertaError, Cargando, ErrorCard, FormField, ChipSelector } from '../../components/catalogo/CatalogoUI';
+import GaleriaProyecto from './GaleriaProyecto';
 
 export default function ProyectoFormPage() {
   const { id } = useParams();
@@ -159,6 +160,7 @@ function ProyectoForm({ proyecto }) {
           <Link to="/mis-productos" className="btn btn-secondary">Cancelar</Link>
         </div>
       </form>
+      {editar && <GaleriaProyecto proyectoId={proyecto.id} inicial={proyecto.imagenes} />}
     </div>
   );
 }
