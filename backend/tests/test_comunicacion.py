@@ -6,7 +6,7 @@ from unittest.mock import patch
 from app import create_app
 from app.extensions import db, login_manager
 from app.auth.models import Usuario
-from app.catalogo.models import Proyecto, SolicitudDemo
+from app.catalogo.models import OfertaTrabajo, Proyecto, SolicitudDemo
 from app.contratos.models import Contrato, Entregable
 from app.comunicacion.models import Mensaje, Notificacion, Calificacion, Incidencia
 from app.comunicacion.services import crear_notificacion, ErrorComunicacion
@@ -418,6 +418,85 @@ class ComunicacionTest(unittest.TestCase):
         notificaciones_cliente = self.get('/notificaciones').json
         self.assertEqual(notificaciones_cliente['no_leidas'], 1)
         self.assertEqual(notificaciones_cliente['data'][0]['link'], '/incidencias')
+
+    def test_admin_profile_edits_only_own_identity_and_keeps_role(self):
+        self.login(4)
+        response = self.client.put('/api/catalogo/perfil', json={
+            'nombres': 'Administracion', 'apellido_paterno': 'Zaas',
+            'apellido_materno': 'Prueba', 'empresa': '', 'descripcion': '',
+            'enlaces': '', 'habilidades': [], 'tecnologias': [],
+            'tipo_usuario': 'cliente',
+        }, headers={'X-CSRFToken': self.csrf})
+        self.assertEqual(response.status_code, 200, response.json)
+        profile = self.client.get('/api/catalogo/perfil').json
+        self.assertTrue(profile['es_propio'])
+        self.assertEqual(profile['usuario']['nombres'], 'Administracion')
+        self.assertEqual(profile['usuario']['tipo_usuario'], 'admin')
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Usuario, 1).nombres, 'Usuario 1')
+
+    def test_admin_profile_invalid_identity_does_not_overwrite_account(self):
+        self.login(4)
+        response = self.client.put('/api/catalogo/perfil', json={
+            'nombres': ' ', 'apellido_paterno': '',
+        }, headers={'X-CSRFToken': self.csrf})
+        self.assertEqual(response.status_code, 422)
+        profile = self.client.get('/api/catalogo/perfil').json
+        self.assertEqual(profile['usuario']['nombres'], 'Usuario 4')
+        self.assertEqual(profile['usuario']['tipo_usuario'], 'admin')
+
+    def test_admin_profile_viewed_by_other_user_is_not_own_profile(self):
+        response = self.client.get('/api/catalogo/perfil/4')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json['es_propio'])
+        self.assertEqual(response.json['usuario']['tipo_usuario'], 'admin')
+
+    def test_completed_encargo_allows_both_participants_to_rate_once(self):
+        from app.pagos import services as pagos_services
+
+        with self.app.app_context():
+            oferta = OfertaTrabajo(id=1, id_cliente=1, titulo='Encargo de prueba',
+                                   presupuesto=100, estado='en_progreso')
+            contrato = Contrato(id=3, id_cliente=1, id_desarrollador=2,
+                                encargo=oferta, costo_acordado=100, estado='aceptado')
+            db.session.add_all([oferta, contrato])
+            db.session.add(Entregable(id_contrato=3, titulo='Entrega final', estado='aprobado'))
+            db.session.commit()
+            with patch.dict('os.environ', {'PAGOS_CONFIRMACION_INMEDIATA': '1', 'PAGOS_CONFIRM_DELAY': '0'}):
+                pago = pagos_services.registrar_pago(
+                    contrato, db.session.get(Usuario, 1), monto=100,
+                    tarjeta={'numero': '4242424242424242', 'vencimiento': '12/30', 'cvc': '123'},
+                    idempotency_key='calificacion-encargo',
+                )
+            db.session.commit()
+            self.assertEqual(pago.estado_escrow, 'retenido')
+
+        ruta = '/contratos/3/calificaciones'
+        detalle = '/contratos/api/3'
+        self.assertEqual(self.write(ruta, {'puntaje': 5}).status_code, 409)
+        self.assertFalse(self.client.get(detalle).json['contrato']['acciones']['puede_calificar'])
+        response = self.client.post(detalle + '/liberar', json={}, headers={'X-CSRFToken': self.csrf})
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json['contrato']['estado'], 'finalizado')
+        self.assertTrue(response.json['contrato']['acciones']['puede_calificar'])
+
+        for usuario, contraparte, puntaje in ((1, 2, 4), (2, 1, 5)):
+            self.login(usuario)
+            self.assertTrue(self.client.get(detalle).json['contrato']['acciones']['puede_calificar'])
+            response = self.write(ruta, {'puntaje': puntaje, 'comentarios': 'Experiencia del encargo'})
+            self.assertEqual(response.status_code, 201, response.json)
+            self.assertEqual(response.json['data']['id_evaluado'], contraparte)
+            self.assertEqual(self.write(ruta, {'puntaje': 5}).status_code, 409)
+            self.assertFalse(self.client.get(detalle).json['contrato']['acciones']['puede_calificar'])
+        with self.app.app_context():
+            self.assertEqual(db.session.query(Calificacion).filter_by(id_contrato=3).count(), 2)
+            for usuario in (1, 2):
+                aviso = db.session.scalar(db.select(Notificacion).where(
+                    Notificacion.id_usuario == usuario,
+                    Notificacion.asunto.contains('Recibiste una calificación'),
+                ))
+                self.assertIsNotNone(aviso)
+                self.assertEqual(aviso.link, '/comunicacion?tab=calificaciones&contrato=3')
 
     def test_incident_validation_leaves_no_partial_records(self):
         for payload in [{'tipo': 'invalido', 'descripcion': 'Prueba'}, {'tipo': 'bug', 'descripcion': ' '},

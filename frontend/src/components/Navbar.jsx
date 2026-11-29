@@ -9,7 +9,7 @@ const ENLACES_PRINCIPALES = [
   { to: '/', label: 'Catálogo', end: true },
   { to: '/ofertas', label: 'Ofertas' },
   { to: '/contratos', label: 'Contratos' },
-  { to: '/comunicacion', label: 'Comunicación' },
+  { to: '/comunicacion', label: 'Interacciones' },
 ];
 
 const ENLACES_ADMIN = [
