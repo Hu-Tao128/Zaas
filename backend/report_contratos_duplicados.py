@@ -99,7 +99,7 @@ def main():
             """
             SELECT id_cliente, id_producto
             FROM contrato
-            WHERE id_producto IS NOT NULL AND (estado IS NULL OR estado <> 'cancelado')
+            WHERE id_producto IS NOT NULL AND (estado IS NULL OR estado NOT IN ('finalizado','cancelado'))
             GROUP BY id_cliente, id_producto
             HAVING COUNT(*) > 1
             ORDER BY id_cliente, id_producto
@@ -109,7 +109,7 @@ def main():
             """
             SELECT id_encargo
             FROM contrato
-            WHERE id_encargo IS NOT NULL AND (estado IS NULL OR estado <> 'cancelado')
+            WHERE id_encargo IS NOT NULL AND (estado IS NULL OR estado NOT IN ('finalizado','cancelado'))
             GROUP BY id_encargo
             HAVING COUNT(*) > 1
             ORDER BY id_encargo
@@ -119,14 +119,14 @@ def main():
         print("REPORTE SOLO LECTURA - CONTRATOS ACTIVOS DUPLICADOS")
         print("(No se realizaron modificaciones)\n")
 
-        print("=== GRUPOS DUPLICADOS: mismo cliente y producto (estado <> cancelado) ===")
+        print("=== GRUPOS DUPLICADOS: mismo cliente y producto (estado no finalizado ni cancelado) ===")
         if not dup_prod:
             print("(ninguno)")
         for g in dup_prod:
             rows = _mappings(db.session.execute(text(
                 """
                 SELECT id FROM contrato
-                WHERE id_cliente=:c AND id_producto=:p AND (estado IS NULL OR estado <> 'cancelado')
+                WHERE id_cliente=:c AND id_producto=:p AND (estado IS NULL OR estado NOT IN ('finalizado','cancelado'))
                 ORDER BY id
                 """
             ), {"c": g["id_cliente"], "p": g["id_producto"]}).mappings().all())
@@ -135,14 +135,14 @@ def main():
             for r in rows:
                 print(json.dumps(reporte_contrato(r["id"]), ensure_ascii=False, sort_keys=True))
 
-        print("\n=== GRUPOS DUPLICADOS: misma oferta/encargo (estado <> cancelado) ===")
+        print("\n=== GRUPOS DUPLICADOS: misma oferta/encargo (estado no finalizado ni cancelado) ===")
         if not dup_enc:
             print("(ninguno)")
         for g in dup_enc:
             rows = _mappings(db.session.execute(text(
                 """
                 SELECT id FROM contrato
-                WHERE id_encargo=:e AND (estado IS NULL OR estado <> 'cancelado')
+                WHERE id_encargo=:e AND (estado IS NULL OR estado NOT IN ('finalizado','cancelado'))
                 ORDER BY id
                 """
             ), {"e": g["id_encargo"]}).mappings().all())

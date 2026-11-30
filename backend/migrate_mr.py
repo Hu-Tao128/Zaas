@@ -25,6 +25,15 @@ from app.auth.perfil_utils import sincronizar_habilidades, sincronizar_tecnologi
 from app.extensions import db
 
 
+# Estados que cierran un contrato (cf. app.catalogo.routes.ESTADOS_CONTRATO_TERMINALES).
+# Un cliente puede volver a contratar el mismo producto una vez que el contrato
+# anterior quedó finalizado o cancelado, por eso los índices únicos parciales de
+# contrato solo cubren estados activos.
+ESTADOS_CONTRATO_TERMINALES = ("finalizado", "cancelado")
+_ESTADOS_TERMINALES_SQL = ", ".join(f"'{estado}'" for estado in ESTADOS_CONTRATO_TERMINALES)
+_CONTRATO_ACTIVO_WHERE = f"(estado IS NULL OR estado NOT IN ({_ESTADOS_TERMINALES_SQL}))"
+
+
 # Columnas agregadas en migraciones previas. Tipos alineados con el esquema
 # bigint/timestamptz de Supabase.
 COLUMNAS_NUEVAS = {
@@ -68,8 +77,8 @@ COLUMNAS_NUEVAS = {
 # original. Los que ya existen como constraint se omiten para no duplicarlos.
 INDICES_UNICOS = [
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_pago_idempotency ON pago (idempotency_key) WHERE idempotency_key IS NOT NULL",
-    "CREATE UNIQUE INDEX IF NOT EXISTS uq_contrato_cliente_producto_activo ON contrato (id_cliente, id_producto) WHERE id_producto IS NOT NULL AND (estado IS NULL OR estado <> 'cancelado')",
-    "CREATE UNIQUE INDEX IF NOT EXISTS uq_contrato_encargo_activo ON contrato (id_encargo) WHERE id_encargo IS NOT NULL AND (estado IS NULL OR estado <> 'cancelado')",
+    f"CREATE UNIQUE INDEX IF NOT EXISTS uq_contrato_cliente_producto_activo ON contrato (id_cliente, id_producto) WHERE id_producto IS NOT NULL AND {_CONTRATO_ACTIVO_WHERE}",
+    f"CREATE UNIQUE INDEX IF NOT EXISTS uq_contrato_encargo_activo ON contrato (id_encargo) WHERE id_encargo IS NOT NULL AND {_CONTRATO_ACTIVO_WHERE}",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_disputa_abierta_contrato ON disputa (id_contrato) WHERE estado IN ('abierta','en_revision') AND id_pago IS NULL AND id_entregable IS NULL",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_disputa_abierta_pago ON disputa (id_pago) WHERE estado IN ('abierta','en_revision') AND id_pago IS NOT NULL",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_disputa_abierta_entregable ON disputa (id_entregable) WHERE estado IN ('abierta','en_revision') AND id_entregable IS NOT NULL",
@@ -145,13 +154,36 @@ def _validar_datos(conexion):
         for fila in conexion.execute(text(sql)).mappings():
             errores.append(f"{tabla}.id={fila['id']}: {detalle}")
 
-    errores.extend(_validar_sin_duplicados(conexion, "contrato", "id_cliente, id_producto", "contrato cliente+proyecto", "WHERE id_producto IS NOT NULL AND (estado IS NULL OR estado <> 'cancelado')"))
-    errores.extend(_validar_sin_duplicados(conexion, "contrato", "id_encargo", "contrato encargo", "WHERE id_encargo IS NOT NULL AND (estado IS NULL OR estado <> 'cancelado')"))
+    errores.extend(_validar_sin_duplicados(conexion, "contrato", "id_cliente, id_producto", "contrato cliente+proyecto", f"WHERE id_producto IS NOT NULL AND {_CONTRATO_ACTIVO_WHERE}"))
+    errores.extend(_validar_sin_duplicados(conexion, "contrato", "id_encargo", "contrato encargo", f"WHERE id_encargo IS NOT NULL AND {_CONTRATO_ACTIVO_WHERE}"))
     errores.extend(_validar_sin_duplicados(conexion, "recibo", "id_pago", "recibo id_pago"))
     errores.extend(_validar_sin_duplicados(conexion, "recibo", "folio", "recibo folio"))
     errores.extend(_validar_sin_duplicados(conexion, "arbitraje", "id_disputa", "arbitraje id_disputa"))
     errores.extend(_validar_sin_duplicados(conexion, "disputa", "id_incidencia", "disputa id_incidencia", "WHERE id_incidencia IS NOT NULL"))
     return errores
+
+
+def _reconciliar_indices_contrato(conexion):
+    """Recrea los índices parciales de contrato si fueron creados con un
+    predicado desactualizado (que solo excluía 'cancelado').
+
+    Como ``CREATE UNIQUE INDEX IF NOT EXISTS`` no reemplaza un índice existente
+    con el mismo nombre, sin este paso una base que ya tenga el índice antiguo
+    seguiría rechazando contratos finalizados legítimos.
+    """
+    if conexion.dialect.name != "postgresql":
+        return
+    for nombre in ("uq_contrato_cliente_producto_activo", "uq_contrato_encargo_activo"):
+        definicion = conexion.execute(
+            text(
+                "SELECT indexdef FROM pg_indexes "
+                "WHERE schemaname = current_schema() AND indexname = :nombre"
+            ),
+            {"nombre": nombre},
+        ).scalar()
+        if definicion and "finalizado" not in definicion:
+            conexion.execute(text(f'DROP INDEX IF EXISTS "{nombre}"'))
+            print(f"  ~ índice {nombre} obsoleto: se recreará con estados terminales")
 
 
 def _migrar_columnas(conexion):
@@ -269,6 +301,8 @@ def main():
             for error in errores:
                 print(f"  - {error}")
             raise SystemExit(1)
+
+        _reconciliar_indices_contrato(conexion)
 
         for sentencia in INDICES_UNICOS + INDICES_ADICIONALES:
             try:

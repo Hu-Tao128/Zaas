@@ -34,11 +34,11 @@ class BaseCase(unittest.TestCase):
         # crear índices únicos parciales como en migración (para pruebas de duplicado/carrera)
         db.session.execute(text(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_contrato_cliente_producto_activo "
-            "ON contrato (id_cliente, id_producto) WHERE id_producto IS NOT NULL AND estado <> 'cancelado'"
+            "ON contrato (id_cliente, id_producto) WHERE id_producto IS NOT NULL AND (estado IS NULL OR estado NOT IN ('finalizado','cancelado'))"
         ))
         db.session.execute(text(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_contrato_encargo_activo "
-            "ON contrato (id_encargo) WHERE id_encargo IS NOT NULL AND estado <> 'cancelado'"
+            "ON contrato (id_encargo) WHERE id_encargo IS NOT NULL AND (estado IS NULL OR estado NOT IN ('finalizado','cancelado'))"
         ))
         db.session.commit()
 
