@@ -56,7 +56,7 @@ export default function LoginPage() {
       <div className="auth-container zaas-auth-card">
         <div className="auth-header-brand">
           <Link to="/" className="auth-brand-logo" aria-label="Zaas - Inicio">
-            Zaas<span className="brand-dot">.</span>
+            <img src="/zaas-logo.png" alt="Zaas" />
           </Link>
           <h1>Iniciar Sesión</h1>
           <p className="auth-subtitle">

@@ -233,8 +233,7 @@ export default function Navbar({ usuario: usuarioPantalla }) {
             onClick={cerrarTodo}
             aria-label="Zaas - Inicio y plataforma de SaaS y talento con Escrow"
           >
-            <span className="brand-name">Zaas</span>
-            <span className="brand-dot" aria-hidden="true">.</span>
+            <img className="catalogo-brand-logo" src="/zaas-logo-navbar.png" alt="Zaas" />
           </Link>
 
           <div

@@ -165,7 +165,7 @@ export default function RegisterPage() {
       {paso === 'credenciales' ? (
         <div className="auth-container zaas-auth-card">
           <div className="auth-header-brand">
-            <span className="auth-brand-logo">Zaas<span className="brand-dot">.</span></span>
+            <span className="auth-brand-logo"><img src="/zaas-logo.png" alt="Zaas" /></span>
             <h1>Crear Cuenta</h1>
             <p className="auth-subtitle">
               Únete al marketplace de SaaS y talento tecnológico con garantía Escrow.
