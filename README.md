@@ -126,13 +126,14 @@ Session Pooler, File Mount de Firebase y solución de problemas) está en
 
 ## Comunicación y administración
 
-Las pantallas de comunicación están en `http://localhost:3000/comunicacion`.
-El panel provisional está en `http://localhost:3000/admin` y solo permite el acceso
-a usuarios con rol `admin`, validado en el backend. Ambas secciones comparten la
-navegación y la paleta roja, negra y gris del catálogo.
+El apartado **Interacciones** está en `http://localhost:3000/comunicacion` y reúne
+mensajes, solicitudes de demo y calificaciones para clientes y desarrolladores.
+El administrador inicia en `/dashboard` y utiliza `/admin`, notificaciones y Agente,
+con permisos validados en el backend y un perfil adaptado a su rol. Las vistas
+comparten la navegación y la paleta roja, negra y gris del catálogo.
 
-Consulta la [referencia de la API](backend/docs/COMUNICACION_API.md) y el
-[informe de cambios](CAMBIOS_COMUNICACION.md) para ver permisos, pruebas y pendientes.
+Consulta la [referencia de la API](backend/docs/COMUNICACION_API.md) y la
+[guía y reporte de Comunicación y Administración](GUIA_COMUNICACION_ADMINISTRACION.md) para ver uso, permisos, pruebas y pendientes.
 
 ## Ramas
 

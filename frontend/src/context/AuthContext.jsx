@@ -12,6 +12,7 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [sesionBackend, setSesionBackend] = useState(null);
   const [loading, setLoading] = useState(true);
   const registroEnCurso = useRef(false);
   const version = useRef(0);
@@ -21,13 +22,16 @@ export function AuthProvider({ children }) {
   // pueden dispararse al mismo tiempo y provocar altas duplicadas/integrity errors.
   const sincronizar = useCallback(async (firebaseUser, forzarToken = false) => {
     if (!firebaseUser) return null;
-    return syncWithBackend(await firebaseUser.getIdToken(forzarToken));
+    const resultado = await syncWithBackend(await firebaseUser.getIdToken(forzarToken));
+    setSesionBackend({ uid: firebaseUser.uid, usuario: resultado.usuario });
+    return resultado;
   }, []);
 
   const iniciarRegistro = useCallback(() => {
     registroEnCurso.current = true;
     version.current++;
     setUser(null);
+    setSesionBackend(null);
     setLoading(false);
   }, []);
 
@@ -41,11 +45,15 @@ export function AuthProvider({ children }) {
       if (registroEnCurso.current) return;
       setLoading(true);
       setUser(firebaseUser);
+      if (!firebaseUser) setSesionBackend(null);
       if (firebaseUser) {
         try {
           const token = await firebaseUser.getIdToken();
           if (actual !== version.current || registroEnCurso.current) return;
-          await syncWithBackend(token);
+          const resultado = await syncWithBackend(token);
+          if (actual === version.current && !registroEnCurso.current) {
+            setSesionBackend({ uid: firebaseUser.uid, usuario: resultado.usuario });
+          }
         } catch (error) {
           // Si el backend no responde, el usuario sigue autenticado en Firebase
           // y CatalogoProvider reintentará crear la sesión (cookie) más adelante.
@@ -60,15 +68,22 @@ export function AuthProvider({ children }) {
 
   // Permite a Login/Registro marcar la sesión como activa en cuanto Firebase
   // confirma el acceso, evitando el rebote a /login por una condición de carrera.
-  const marcarAutenticado = useCallback((firebaseUser) => {
+  const marcarAutenticado = useCallback((firebaseUser, usuarioBackend) => {
     registroEnCurso.current = false;
     version.current++;
     if (firebaseUser) setUser(firebaseUser);
+    if (firebaseUser && usuarioBackend) {
+      setSesionBackend({ uid: firebaseUser.uid, usuario: usuarioBackend });
+    }
     setLoading(false);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, sincronizar, marcarAutenticado, iniciarRegistro, finalizarRegistro }}>
+    <AuthContext.Provider value={{
+      user, loading,
+      usuario: user && sesionBackend?.uid === user.uid ? sesionBackend.usuario : null,
+      sincronizar, marcarAutenticado, iniciarRegistro, finalizarRegistro,
+    }}>
       {children}
     </AuthContext.Provider>
   );

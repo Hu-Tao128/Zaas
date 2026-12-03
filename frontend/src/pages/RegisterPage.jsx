@@ -148,10 +148,10 @@ export default function RegisterPage() {
         throw new Error(errorData?.error || 'Error al sincronizar tu cuenta con Zaas');
       }
 
-      await response.json();
+      const datos = await response.json();
       // Marcar la sesión de Firebase como activa antes de navegar para evitar
       // que ProtectedRoute rebote a /login por una condición de carrera.
-      marcarAutenticado(firebaseData.user);
+      marcarAutenticado(firebaseData.user, datos.usuario);
       navigate('/', { replace: true });
     } catch (err) {
       setErrorGeneral(err.message || 'Error al guardar tu cuenta en el servidor.');
@@ -165,7 +165,7 @@ export default function RegisterPage() {
       {paso === 'credenciales' ? (
         <div className="auth-container zaas-auth-card">
           <div className="auth-header-brand">
-            <span className="auth-brand-logo">Zaas<span className="brand-dot">.</span></span>
+            <span className="auth-brand-logo"><img src="/zaas-logo.png" alt="Zaas" /></span>
             <h1>Crear Cuenta</h1>
             <p className="auth-subtitle">
               Únete al marketplace de SaaS y talento tecnológico con garantía Escrow.

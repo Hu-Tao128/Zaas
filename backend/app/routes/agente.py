@@ -28,6 +28,8 @@ def proteger_api():
         return None
     if not current_user.is_authenticated:
         return _no_autenticado()
+    if current_user.tipo_usuario != 'admin':
+        return jsonify({'error': 'Solo un administrador puede utilizar el agente.'}), 403
     if request.method not in ('GET', 'HEAD'):
         try:
             validate_csrf(request.headers.get('X-CSRFToken'))

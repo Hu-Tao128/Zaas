@@ -9,7 +9,12 @@ const ENLACES_PRINCIPALES = [
   { to: '/', label: 'Catálogo', end: true },
   { to: '/ofertas', label: 'Ofertas' },
   { to: '/contratos', label: 'Contratos' },
-  { to: '/comunicacion', label: 'Comunicación' },
+  { to: '/comunicacion', label: 'Interacciones' },
+];
+
+const ENLACES_ADMIN = [
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/admin', label: 'Panel administrativo' },
   { to: '/agente', label: 'Agente' },
 ];
 
@@ -108,8 +113,9 @@ function IconoMenu({ abierto }) {
   );
 }
 
-export default function Navbar({ usuario }) {
-  const { user } = useAuth();
+export default function Navbar({ usuario: usuarioPantalla }) {
+  const { user, usuario: usuarioSesion } = useAuth();
+  const usuario = usuarioPantalla || usuarioSesion;
   const navigate = useNavigate();
   const navRef = useRef(null);
 
@@ -150,6 +156,7 @@ export default function Navbar({ usuario }) {
       .toUpperCase() || 'U';
 
   const tipoUsuario = usuario?.tipo_usuario;
+  const enlaces = !tipoUsuario ? [] : tipoUsuario === 'admin' ? ENLACES_ADMIN : ENLACES_PRINCIPALES;
   const rolLabel =
     tipoUsuario === 'desarrollador'
       ? 'Desarrollador'
@@ -221,13 +228,12 @@ export default function Navbar({ usuario }) {
       <nav ref={navRef} className="catalogo-navbar" aria-label="Navegación principal">
         <div className="catalogo-nav-brand-group">
           <Link
-            to="/"
+            to={tipoUsuario === 'admin' ? '/dashboard' : '/'}
             className="catalogo-brand"
             onClick={cerrarTodo}
             aria-label="Zaas - Inicio y plataforma de SaaS y talento con Escrow"
           >
-            <span className="brand-name">Zaas</span>
-            <span className="brand-dot" aria-hidden="true">.</span>
+            <img className="catalogo-brand-logo" src="/zaas-logo-navbar.png" alt="Zaas" />
           </Link>
 
           <div
@@ -257,7 +263,7 @@ export default function Navbar({ usuario }) {
         </div>
 
         <ul className="catalogo-nav-links catalogo-nav-links--desktop" role="list">
-          {ENLACES_PRINCIPALES.map((enlace) => (
+          {enlaces.map((enlace) => (
             <li key={enlace.to}>
               <NavLink
                 to={enlace.to}
@@ -414,33 +420,10 @@ export default function Navbar({ usuario }) {
                 >
                   Mi Perfil
                 </Link>
-                <Link
-                  to="/incidencias"
-                  className="navbar-dropdown-item"
-                  role="menuitem"
-                  onClick={cerrarTodo}
-                >
-                  Incidencias
-                </Link>
-                <Link
-                  to="/disputas"
-                  className="navbar-dropdown-item"
-                  role="menuitem"
-                  onClick={cerrarTodo}
-                >
-                  Disputas
-                </Link>
-                {tipoUsuario === 'admin' && (
-                  <Link
-                    to="/admin"
-                    className="navbar-dropdown-item"
-                    role="menuitem"
-                    onClick={cerrarTodo}
-                  >
-                    Administración
-                  </Link>
-                )}
-
+                {tipoUsuario !== 'admin' && ENLACES_CUENTA.map(enlace => (
+                  <Link key={enlace.to} to={enlace.to} className="navbar-dropdown-item"
+                    role="menuitem" onClick={cerrarTodo}>{enlace.label}</Link>
+                ))}
                 <hr className="navbar-dropdown-divider" />
 
                 <button
@@ -492,7 +475,7 @@ export default function Navbar({ usuario }) {
             </div>
 
             <ul className="catalogo-nav-links catalogo-nav-links--mobile" role="list">
-              {ENLACES_PRINCIPALES.map((enlace) => (
+              {enlaces.map((enlace) => (
                 <li key={enlace.to}>
                   <NavLink
                     to={enlace.to}
@@ -513,7 +496,7 @@ export default function Navbar({ usuario }) {
                   Mi Perfil
                 </NavLink>
               </li>
-              {ENLACES_CUENTA.map((enlace) => (
+              {(tipoUsuario === 'admin' ? [] : ENLACES_CUENTA).map((enlace) => (
                 <li key={enlace.to}>
                   <NavLink
                     to={enlace.to}
@@ -524,17 +507,6 @@ export default function Navbar({ usuario }) {
                   </NavLink>
                 </li>
               ))}
-              {tipoUsuario === 'admin' && (
-                <li>
-                  <NavLink
-                    to="/admin"
-                    onClick={cerrarTodo}
-                    className={claseEnlace}
-                  >
-                    Administración
-                  </NavLink>
-                </li>
-              )}
             </ul>
 
             <button

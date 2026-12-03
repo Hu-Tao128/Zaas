@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Cargando } from '../components/catalogo/CatalogoUI';
 import { useComunicacionResource } from '../hooks/useComunicacionResource';
 
 const ESTADOS = {
@@ -15,7 +16,7 @@ function Listado({ tipo, estado, pagina, setPagina }) {
   const { result, loading, error } = resource;
   const proyectos = tipo === 'proyectos';
 
-  if (loading) return <p role="status">Cargando publicaciones…</p>;
+  if (loading) return <Cargando />;
   if (error) return <div className="alert alert-danger" role="alert">
     <p>{error}</p>
     <button className="btn btn-secondary" type="button" onClick={resource.reload}>Reintentar</button>
