@@ -26,6 +26,10 @@ class Proyecto(db.Model):
     tecnologias = db.relationship('TecnologiaProyecto', back_populates='proyecto', cascade='all, delete-orphan')
     solicitudes_demo = db.relationship('SolicitudDemo', back_populates='producto', cascade='all, delete-orphan')
     contratos = db.relationship('Contrato', back_populates='producto')
+    imagenes = db.relationship(
+        'ProyectoImagen', back_populates='proyecto',
+        cascade='all, delete-orphan', order_by='ProyectoImagen.orden',
+    )
 
     autor = db.relationship('Usuario', back_populates='proyectos')
 
@@ -160,3 +164,22 @@ class SolicitudDemo(db.Model):
 
     def __repr__(self):
         return f'<SolicitudDemo Producto{self.id_producto}>'
+
+class ProyectoImagen(db.Model):
+    """Imagen de la galería de un proyecto."""
+    __tablename__ = 'proyecto_imagen'
+
+    id = db.Column(db.Integer, primary_key=True)
+    id_proyecto = db.Column(
+        db.Integer,
+        db.ForeignKey('proyecto.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    url = db.Column(db.String(500), nullable=False)
+    public_id = db.Column(db.String(200), nullable=False)
+    orden = db.Column(db.Integer, nullable=False, default=0)
+    es_portada = db.Column(db.Boolean, nullable=False, default=False)
+    fecha_subida = db.Column(UTCDateTime(), default=datetime.utcnow)
+
+    proyecto = db.relationship('Proyecto', back_populates='imagenes')

@@ -1079,7 +1079,7 @@
   color: var(--zaas-text-heading);
 }
 
-.form-group input,
+.form-group input:not([type="checkbox"]):not([type="radio"]),
 .form-group textarea,
 .form-group select {
   width: 100%;
@@ -1093,7 +1093,7 @@
   transition: var(--zaas-transition);
 }
 
-.form-group input:focus,
+.form-group input:not([type="checkbox"]):not([type="radio"]):focus,
 .form-group textarea:focus,
 .form-group select:focus {
   border-color: var(--zaas-primary);
@@ -1116,9 +1116,42 @@
   font-weight: 600;
 }
 
+.catalogo-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.catalogo-checkbox input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--zaas-primary);
+  cursor: pointer;
+}
+
+.catalogo-checkbox label {
+  margin: 0;
+  font-weight: 500;
+  font-size: 0.925rem;
+  color: var(--zaas-text);
+  cursor: pointer;
+}
+
+.form-group textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
 .catalogo-form-card {
   max-width: 680px;
   margin: 2rem auto;
+}
+
+.catalogo-form-card h2 {
+  margin-bottom: 1.5rem;
 }
 
 /* ==========================================================================
@@ -1392,7 +1425,7 @@
 /* Contenedor de Portada o Previsualización Estética */
 .proyecto-cover-wrapper {
   width: 100%;
-  height: 290px;
+  height: 570px;
   border-radius: var(--zaas-radius-lg);
   overflow: hidden;
   border: 1px solid var(--zaas-border);
@@ -3453,4 +3486,126 @@
 
 .notificacion-card-link:hover {
   background-color: #fef2f2;
+}
+
+.chip-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  padding: 6px 14px;
+  border: 1px solid #ccc;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.chip:hover {
+  border-color: #888;
+}
+.chip-activo {
+  background: var(--zaas-primary);
+  border-color: var(--zaas-primary);
+  color: #fff;
+}
+
+/* ==========================================================================
+   Galería de proyectos (Cloudinary)
+   ========================================================================== */
+
+/* --- Formulario: crear y editar proyecto ---------------------------------- */
+.galeria-proyecto { margin-top: 24px; }
+
+.galeria-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.galeria-item { position: relative; margin: 0; }
+.galeria-item img { display: block; width: 100%; border-radius: 8px; }
+.galeria-item figcaption { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.galeria-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 0.75rem;
+}
+
+/* --- Detalle del proyecto -------------------------------------------------- */
+.galeria-vista { margin-bottom: 20px; }
+
+.galeria-principal {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: #f3f4f6;
+  overflow: hidden;
+}
+.galeria-principal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+.galeria-miniaturas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.galeria-mini {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.galeria-mini img { display: block; width: 90px; height: 60px; object-fit: cover; }
+.galeria-mini-activa { border-color: #2563eb; }
+
+/* Con galería, el contenedor de portada deja de tener la altura fija del mockup */
+.proyecto-cover-wrapper.proyecto-cover-wrapper--galeria {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+/* --- Tarjetas del catálogo ------------------------------------------------- */
+.zaas-card-portada-link { display: block; margin-bottom: 12px; }
+
+.zaas-card-portada {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  border-radius: 8px;
+  background: #f3f4f6;
+  object-fit: cover;
+}
+
+.zaas-card-portada--vacia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+  color: #9ca3af;
+}
+
+/* --- Mis productos (tabla) ------------------------------------------------- */
+.mis-productos-titulo { display: flex; align-items: center; gap: 12px; }
+
+.mis-productos-miniatura {
+  flex: none;
+  width: 64px;
+  height: 42px;
+  border-radius: 6px;
+  background: #f3f4f6;
+  object-fit: cover;
 }
