@@ -9,6 +9,10 @@ if str(BACKEND_DIR) not in sys.path:
 from mcp.server.fastmcp import FastMCP
 
 from app import create_app
+from app.services.ecbd_negocio import (
+    exportar_dataset_contratos as _exportar_dataset_contratos,
+    obtener_metricas_marketplace as _obtener_metricas_marketplace,
+)
 from app.services.ecbd_service import (
     ejecutar_etl_saneamiento,
     exportar_dataset_limpio,
@@ -55,6 +59,38 @@ def generar_dataset_analitico(limite: int = 500,
     with flask_app.app_context():
         return exportar_dataset_limpio(
             limite=limite, incluir_payload=incluir_payload
+        )
+
+
+@mcp.tool()
+def obtener_metricas_marketplace() -> dict:
+    """KPIs de negocio de Zaas calculados desde las tablas OLTP.
+
+    Cruza contratos, pagos, liberaciones, disputas, incidencias, ofertas,
+    postulaciones y tecnologías. Devuelve montos de Escrow (retenido vs.
+    liberado), tasas de finalización/cancelación, conflictividad, tiempos de
+    resolución, top 5 de tecnologías demandadas y contratos en riesgo.
+    """
+    with flask_app.app_context():
+        return _obtener_metricas_marketplace()
+
+
+@mcp.tool()
+def exportar_dataset_contratos(tipo: str = 'contratos', limite: int = 500,
+                               formato: str = 'csv',
+                               dias_umbral: int = 5) -> str | list:
+    """Exporta un dataset limpio de negocio en CSV (o JSON con ``formato``).
+
+    ``tipo``: ``contratos`` o ``contratos_riesgo`` cruza contratos,
+    entregables, incidencias, disputas y calificaciones; ``demanda_tecnologias``
+    devuelve categoría, stack, precio y solicitudes de demo por proyecto.
+    """
+    with flask_app.app_context():
+        return _exportar_dataset_contratos(
+            tipo=tipo,
+            limite=limite,
+            formato=formato,
+            dias_umbral=dias_umbral,
         )
 
 
