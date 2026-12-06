@@ -258,8 +258,17 @@ sin autorización, incluidas las que intentan llamar a la API sin pasar por el m
 | Consulta del Agente con administrador | Permitida. |
 | Escritura del Agente sin CSRF válido | Rechazada. |
 
-La restricción de acceso se integró con el trabajo existente del equipo. No se
-reescribieron el motor ECBD, sus análisis ni el proceso ETL.
+La restricción de acceso se integró con el trabajo existente del equipo. El
+motor del agente se amplió con herramientas de solo lectura para KPIs
+filtrados, tendencias, anomalías, salud de dispositivos, comparación de
+periodos y glosario de métricas. El ETL ahora se simula y se confirma en dos
+pasos, y las acciones administrativas quedan en `auditoria_agente`.
+
+La consola de IoT y ECBD vive en `/admin/iot` y permite consultar el resumen,
+gestionar dispositivos, revisar telemetría y anomalías, descargar datasets sin
+`payload_crudo` y ejecutar el ETL con confirmación. La guía de conexión del
+ESP32-S3 con ESP-Claw está en [`docs/GUIA_ESP_CLAW.md`](docs/GUIA_ESP_CLAW.md)
+y la referencia técnica del módulo en [`docs/IOT_ECBD.md`](docs/IOT_ECBD.md).
 
 ## 6. API y archivos para mantenimiento
 
