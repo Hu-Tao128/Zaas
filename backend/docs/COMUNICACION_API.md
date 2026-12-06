@@ -1,6 +1,9 @@
-# Comunicación: servicios y pantallas provisionales
+# Comunicación: referencia de servicios para Interacciones y Administración
 
-El módulo usa los modelos existentes de SQLite/SQLAlchemy: `Conversacion`,
+La guía de uso y el reporte consolidado están en
+[Comunicación y Administración](../../GUIA_COMUNICACION_ADMINISTRACION.md).
+
+El módulo usa los modelos SQLAlchemy sobre Supabase Postgres: `Conversacion`,
 `Mensaje`, `Notificacion`, `Calificacion`, `Incidencia` y `SolicitudDemo`.
 Esta última conserva su ubicación en `app.catalogo.models` para no romper
 las referencias del catálogo. No hay cambios de esquema ni dependencias nuevas.
@@ -9,10 +12,12 @@ las referencias del catálogo. No hay cambios de esquema ni dependencias nuevas.
 
 1. Arrancar Flask en el puerto 5000 y React con `pnpm dev` en el 3000.
 2. Iniciar sesión con una cuenta Firebase vinculada a un usuario local.
-3. Abrir **Comunicación** en el inicio, o `http://localhost:3000/comunicacion`.
-4. Elegir Mensajes, Notificaciones, Solicitudes de demo, Calificaciones o Incidencias.
+3. Abrir **Interacciones** en el inicio, o `http://localhost:3000/comunicacion`.
+4. Elegir Mensajes, Solicitudes de demo o Calificaciones. Notificaciones e
+   Incidencias tienen pantallas independientes. El administrador utiliza Dashboard,
+   Panel, Notificaciones y Agente; no tiene acceso a Interacciones.
 
-Las pantallas usan datos reales de la base local, no tarjetas ficticias.
+Las pantallas consultan los datos persistidos en la base configurada del proyecto.
 Para mensajes se necesita un contrato existente entre cliente y desarrollador;
 para calificaciones, ese contrato debe estar `finalizado`. Para demos se necesita
 un proyecto `activo` con `demo_habilitada=True`. Si no existen, se muestra un
@@ -63,6 +68,12 @@ idempotente de conversación, que devuelve `200` tanto si existe como si se crea
 |---|---|---|
 | GET | `/sesion` | Usuario local y token CSRF. |
 | GET | `/admin/resumen` | Solo administradores: conteos reales de incidencias y últimos cinco reportes. |
+| GET | `/admin/dashboard` | Solo administradores: indicadores, actividad y series; `periodo=semana`, `mes` o `anio`. |
+| GET | `/admin/catalogo` | Solo administradores: publicaciones globales, tipos y estados. |
+| GET | `/admin/contratos` | Solo administradores: contratos y resumen de entregables. |
+| GET | `/admin/pagos` | Solo administradores: pagos y estados. |
+| GET | `/admin/disputas` | Solo administradores: disputas y estados. |
+| GET | `/admin/usuarios` | Solo administradores: usuarios y roles. |
 | GET | `/contratos` | Contratos en los que participa el usuario; incluye estado y contraparte. |
 | GET | `/conversaciones` | Conversaciones propias y contador de mensajes recibidos sin leer. |
 | POST | `/contratos/<id>/conversacion` | Obtener o crear una conversación para ese contrato. |
@@ -157,9 +168,11 @@ CSRF, validación, historial, lecturas, avisos, rollback, demos, calificaciones 
 
 ## Límites de esta entrega
 
-Incluye un panel administrativo provisional en `/admin`, con resumen de incidencias
-y tarjetas de módulos por integrar. No incorpora dinero real, cambios en contratos/pagos,
-Socket.IO ni sincronización con Supabase. El endpoint `/admin/resumen` devuelve `401`
+Incluye Dashboard y un panel administrativo en `/admin`, con resumen de incidencias
+y consultas integradas de catálogo, ofertas, usuarios, contratos, pagos y disputas.
+El alcance reducido y los pendientes de integración están documentados en la guía
+consolidada. Este módulo no redefine las reglas de contratos/pagos ni incorpora
+Socket.IO. El endpoint `/admin/resumen` devuelve `401`
 sin sesión y `403` para cualquier rol distinto de `admin`. El menú solo muestra el
 enlace administrativo a ese rol; escribir la URL directamente tampoco concede acceso.
 
@@ -177,7 +190,7 @@ Firebase; al cambiar de cuenta se conserva el orden de las sincronizaciones.
 El formulario de registro por correo crea una cuenta Firebase, y usa la misma
 sincronización que el inicio de sesión para establecer una cuenta local de cliente.
 
-Se conserva el esquema local existente. Las comprobaciones de duplicados de demos,
+Se conserva el esquema definido por el equipo. Las comprobaciones de duplicados de demos,
 conversaciones y calificaciones cubren las peticiones secuenciales; para múltiples
 peticiones simultáneas hace falta una migración con restricciones únicas, después de
 depurar los posibles duplicados existentes. Esa migración debe coordinarse con el equipo.

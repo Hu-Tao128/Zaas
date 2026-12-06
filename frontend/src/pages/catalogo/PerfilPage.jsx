@@ -7,6 +7,7 @@ import { catalogoApi } from '../../services/catalogoApi';
 import { Badge, BadgeEstado, Cargando, ErrorCard } from '../../components/catalogo/CatalogoUI';
 import { PlusIcon } from '../../components/icons';
 import Toast from '../../components/Toast';
+import AdminPerfil from '../../components/admin/AdminPerfil';
 import { formatDinero, formatFecha } from './catalogoUtils';
 
 /**
@@ -39,6 +40,11 @@ export default function PerfilPage() {
   if (loading) return <Cargando />;
   if (error) return <ErrorCard error={error} volverA="/" volverTexto="Volver al catálogo" />;
   if (!data?.usuario) return <ErrorCard error={new Error('No se encontró el perfil')} />;
+
+  if (data.usuario.tipo_usuario === 'admin') {
+    return <AdminPerfil key={data.usuario.id} usuario={data.usuario} perfil={data.perfil}
+      esPropio={data.es_propio} onGuardado={recargar} />;
+  }
 
   const { usuario, perfil, estadisticas, proyectos = [], ofertas = [], calificaciones = [], contratos = [], es_propio } = data;
   const esDesarrollador = usuario.tipo_usuario === 'desarrollador';

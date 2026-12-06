@@ -1,0 +1,18 @@
+.admin-profile { display: grid; gap: 1.25rem; }
+.admin-profile .zaas-profile-header { margin-bottom: 0; }
+.admin-profile-eyebrow { color: #6b7280; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 .6rem; }
+.admin-profile-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.admin-profile-section-heading .zaas-section-heading { margin-bottom: 0; }
+.admin-profile-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: 1.5rem 0; }
+.admin-profile-details dt { color: #6b7280; font-size: .85rem; margin-bottom: .4rem; }
+.admin-profile-details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.admin-profile-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.admin-profile-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+.admin-profile-shortcut { display: grid; gap: .6rem; padding: 1.25rem; border: 1px solid #e5e7eb; border-radius: 12px; color: #171717; text-decoration: none; }
+.admin-profile-shortcut strong { display: flex; justify-content: space-between; gap: .75rem; }
+.admin-profile-shortcut > span { color: #6b7280; font-size: .9rem; line-height: 1.5; }
+.admin-profile-shortcut:hover { border-color: #dc2626; background: #fff7f7; color: #b91c1c; }
+.admin-profile-shortcut:focus-visible { outline: 2px solid #dc2626; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .admin-profile-details, .admin-profile-shortcuts { grid-template-columns: 1fr; }
+}

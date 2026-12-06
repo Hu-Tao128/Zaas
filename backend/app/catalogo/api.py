@@ -12,16 +12,22 @@ Las mutaciones exigen el token CSRF en la cabecera X-CSRFToken (se obtiene en GE
 from datetime import datetime
 from functools import wraps
 
+import logging
+import os
+
 from flask import Blueprint, jsonify, request
 from flask_login import current_user
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy import or_, update
 from werkzeug.datastructures import MultiDict
 
+import cloudinary
+import cloudinary.uploader
+
 from app.catalogo.forms import ProyectoForm, OfertaForm, PostulacionForm, DemoForm
 from app.catalogo.models import (
     Proyecto, OfertaTrabajo, Postulacion, Categoria, Tecnologia,
-    CategoriaProyecto,
+    CategoriaProyecto, ProyectoImagen,
 )
 from app.auth.models import Usuario, Perfil
 from app.auth.perfil_utils import sincronizar_habilidades, sincronizar_tecnologias
@@ -37,7 +43,9 @@ from app.extensions import db
 catalogo_api_bp = Blueprint('catalogo_api', __name__, url_prefix='/api/catalogo')
 
 POR_PAGINA = 12
-
+MAX_IMAGENES = 8
+PREFIJO_CARPETA = 'zaas/proyectos/'
+log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------- utilidades
 
@@ -128,14 +136,19 @@ def _proyecto(p):
         'titulo': p.titulo,
         'descripcion': p.descripcion,
         'precio': p.precio,
+        'precio_negociable': bool(p.precio_negociable),
         'demo_habilitada': bool(p.demo_habilitada),
         'fecha_publicacion': _iso(p.fecha_publicacion, utc=True),
         'estado': p.estado,
         'autor': _usuario_publico(p.autor),
         'categorias': [{'id': c.categoria.id, 'nombre': c.categoria.nombre} for c in p.categorias],
         'tecnologias': [{'id': t.tecnologia.id, 'nombre': t.tecnologia.nombre} for t in p.tecnologias],
+        'imagenes': [_imagen(i) for i in p.imagenes],
+        'portada': next((i.url for i in p.imagenes if i.es_portada), None),
     }
 
+def _imagen(i):
+    return {'id': i.id, 'url': i.url, 'orden': i.orden, 'es_portada': bool(i.es_portada)}
 
 def _oferta(o):
     return {
@@ -159,6 +172,7 @@ def _postulacion(p):
         'id_oferta': p.id_oferta,
         'detalles': p.detalles,
         'costo_propuesto': p.costo_propuesto,
+        'costo_negociable': bool(p.costo_negociable),
         'estado': p.estado,
         'fecha_hora': _iso(p.fecha_hora, utc=True),
         'desarrollador': _usuario_publico(p.desarrollador),
@@ -216,7 +230,27 @@ def detalle_proyecto(id):
     if not proyecto:
         return _error('Proyecto no encontrado.', 404)
     es_dueno = current_user.is_authenticated and current_user.id == proyecto.id_usuario
-    return jsonify({'proyecto': _proyecto(proyecto), 'es_dueno': es_dueno})
+
+    contrato_activo = None
+    if current_user.is_authenticated and current_user.tipo_usuario == 'cliente':
+        contrato = db.session.execute(
+            db.select(Contrato).filter(
+                Contrato.id_cliente == current_user.id,
+                Contrato.id_producto == proyecto.id,
+                Contrato.estado != 'cancelado',
+            ).order_by(Contrato.fecha_creacion.desc())
+        ).scalars().first()
+        if contrato is not None:
+            contrato_activo = {
+                'id': contrato.id,
+                'estado': contrato.estado_visible,
+            }
+
+    return jsonify({
+        'proyecto': _proyecto(proyecto),
+        'es_dueno': es_dueno,
+        'contrato_activo': contrato_activo,
+    })
 
 
 @catalogo_api_bp.get('/mis-productos')
@@ -231,8 +265,11 @@ def mis_productos():
 def _guardar_proyecto(proyecto=None):
     """Valida el JSON y crea (proyecto=None) o actualiza un proyecto. Devuelve (proyecto, respuesta_error)."""
     form = ProyectoForm(
-        formdata=_formdata(_datos_json(), bools=('demo_habilitada',),
-                           listas=('categorias_ids', 'tecnologias_ids')),
+        formdata=_formdata(
+            _datos_json(),
+            bools=('demo_habilitada', 'precio_negociable'),
+            listas=('categorias_ids', 'tecnologias_ids'),
+        ),
         meta={'csrf': False},
     )
     _cargar_opciones(form)
@@ -244,6 +281,7 @@ def _guardar_proyecto(proyecto=None):
     proyecto.titulo = form.titulo.data.strip()
     proyecto.descripcion = form.descripcion.data.strip()
     proyecto.precio = form.precio.data
+    proyecto.precio_negociable = form.precio_negociable.data
     proyecto.demo_habilitada = form.demo_habilitada.data
     _sincronizar_relaciones(proyecto, form.categorias_ids.data, form.tecnologias_ids.data)
     db.session.commit()
@@ -287,6 +325,112 @@ def cerrar_proyecto(id):
     db.session.commit()
     return _ok('Proyecto cerrado. Ya no aparece en el catálogo público.', proyecto=_proyecto(proyecto))
 
+# --------------------------------------------------------- galería (Cloudinary)
+
+def _proyecto_propio(id):
+    """Devuelve (proyecto, None) o (None, respuesta_error) si no existe o no es del usuario."""
+    proyecto = db.session.get(Proyecto, id)
+    if not proyecto:
+        return None, _error('Proyecto no encontrado.', 404)
+    if proyecto.id_usuario != current_user.id:
+        return None, _error('No tienes permiso para modificar este proyecto.', 403)
+    return proyecto, None
+
+
+def _configurar_cloudinary():
+    cloudinary.config(
+        cloud_name=os.environ.get('CLOUDINARY_CLOUD_NAME'),
+        api_key=os.environ.get('CLOUDINARY_API_KEY'),
+        api_secret=os.environ.get('CLOUDINARY_API_SECRET'),
+        secure=True,
+    )
+
+
+@catalogo_api_bp.post('/proyectos/<int:id>/imagenes')
+@_requiere('desarrollador')
+def agregar_imagenes(id):
+    """Registra imágenes ya subidas a Cloudinary: {"imagenes": [{"url": "...", "public_id": "..."}]}."""
+    proyecto, error = _proyecto_propio(id)
+    if error:
+        return error
+    nuevas = _datos_json().get('imagenes')
+    if not isinstance(nuevas, list) or not nuevas:
+        return _error('No se recibieron imágenes.', 422)
+    if len(proyecto.imagenes) + len(nuevas) > MAX_IMAGENES:
+        return _error(f'Un proyecto admite máximo {MAX_IMAGENES} imágenes.', 422)
+
+    prefijo_url = f"https://res.cloudinary.com/{os.environ.get('CLOUDINARY_CLOUD_NAME', '')}/"
+    orden = max((i.orden for i in proyecto.imagenes), default=-1) + 1
+    hay_portada = any(i.es_portada for i in proyecto.imagenes)
+
+    for item in nuevas:
+            url = str(item.get('url', '')) if isinstance(item, dict) else ''
+            public_id = str(item.get('public_id', '')) if isinstance(item, dict) else ''
+            if not os.environ.get('CLOUDINARY_CLOUD_NAME'):
+                db.session.rollback()
+                return _error('Falta CLOUDINARY_CLOUD_NAME en el backend.', 500)
+            if not url.startswith(prefijo_url) or len(url) > 500:
+                db.session.rollback()
+                return _error('La URL de la imagen no es válida.', 422)
+            if not public_id or public_id not in url or len(public_id) > 200:
+                db.session.rollback()
+                return _error('El identificador de la imagen no es válido.', 422)
+            db.session.add(ProyectoImagen(
+                proyecto=proyecto, url=url, public_id=public_id,
+                orden=orden, es_portada=not hay_portada,
+            ))
+            hay_portada = True
+            orden += 1
+
+    db.session.commit()
+    return _ok('Imágenes agregadas.', 201, proyecto=_proyecto(proyecto))
+
+
+@catalogo_api_bp.delete('/proyectos/<int:id>/imagenes/<int:id_imagen>')
+@_requiere('desarrollador')
+def eliminar_imagen(id, id_imagen):
+    proyecto, error = _proyecto_propio(id)
+    if error:
+        return error
+    imagen = db.session.get(ProyectoImagen, id_imagen)
+    if not imagen or imagen.id_proyecto != proyecto.id:
+        return _error('Imagen no encontrada.', 404)
+
+    public_id, era_portada = imagen.public_id, imagen.es_portada
+    db.session.delete(imagen)
+    db.session.flush()
+    if era_portada:
+        restantes = db.session.execute(
+            db.select(ProyectoImagen).filter_by(id_proyecto=proyecto.id).order_by(ProyectoImagen.orden)
+        ).scalars().first()
+        if restantes:
+            restantes.es_portada = True
+    db.session.commit()
+
+    # Se borra de Cloudinary después de confirmar en la BD; si falla no se rompe la petición.
+    try:
+        _configurar_cloudinary()
+        cloudinary.uploader.destroy(public_id)
+    except Exception:
+        log.exception('No se pudo borrar %s de Cloudinary', public_id)
+
+    db.session.expire_all()
+    return _ok('Imagen eliminada.', proyecto=_proyecto(db.session.get(Proyecto, id)))
+
+
+@catalogo_api_bp.put('/proyectos/<int:id>/imagenes/<int:id_imagen>/portada')
+@_requiere('desarrollador')
+def marcar_portada(id, id_imagen):
+    proyecto, error = _proyecto_propio(id)
+    if error:
+        return error
+    elegida = db.session.get(ProyectoImagen, id_imagen)
+    if not elegida or elegida.id_proyecto != proyecto.id:
+        return _error('Imagen no encontrada.', 404)
+    for imagen in proyecto.imagenes:
+        imagen.es_portada = imagen.id == elegida.id
+    db.session.commit()
+    return _ok('Portada actualizada.', proyecto=_proyecto(proyecto))
 
 @catalogo_api_bp.post('/proyectos/<int:id>/demo')
 @_requiere()
@@ -447,11 +591,16 @@ def postular(id):
         return _error('Ya te postulaste a esta oferta.', 409, {'id_postulacion': existente.id})
     if oferta.estado != 'abierto' or _hay_aceptada(id):
         return _error(_motivo_oferta_no_abierta(oferta.estado if oferta.estado != 'abierto' else 'en_progreso'), 409)
-    form = PostulacionForm(formdata=_formdata(_datos_json()), meta={'csrf': False})
+    form = PostulacionForm(
+        formdata=_formdata(_datos_json(), bools=('costo_negociable',)),
+        meta={'csrf': False},
+    )
     if not form.validate():
         return _form_invalido(form)
     ok, _nivel, mensaje, _destino = _enviar_postulacion(
-        current_user.id, id, form.detalles.data.strip(), form.costo_propuesto.data)
+        current_user.id, id, form.detalles.data.strip(),
+        form.costo_propuesto.data, form.costo_negociable.data,
+    )
     if not ok:
         return _error(mensaje, 409)
     return _ok(mensaje, 201, postulacion=_postulacion(_postulacion_de(current_user.id, id)))
@@ -677,4 +826,3 @@ def actualizar_perfil():
     resultado = _serializar_perfil(current_user, perfil)
     resultado['es_propio'] = True
     return _ok('Perfil actualizado exitosamente.', perfil_data=resultado)
-

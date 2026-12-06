@@ -1,19 +1,28 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import { useApi } from '../../hooks/useApi';
 import { catalogoApi } from '../../services/catalogoApi';
 import { AlertaError, Badge, BadgeEstado, Cargando, EmptyCard, ErrorCard } from '../../components/catalogo/CatalogoUI';
 import { PlusIcon } from '../../components/icons';
 import { formatDinero, formatFecha } from './catalogoUtils';
+import { miniatura } from '../../services/cloudinary';
 
 export default function MisProductosPage() {
   const location = useLocation();
   const { data, loading, error, recargar } = useApi(() => catalogoApi.misProductos(), []);
   const [mensaje, setMensaje] = useState(location.state?.mensaje);
   const [errorAccion, setErrorAccion] = useState('');
+  const [proyectoACerrar, setProyectoACerrar] = useState(null);
 
-  async function handleCerrar(id) {
-    if (!window.confirm('¿Cerrar este proyecto? Dejará de aparecer en el catálogo público.')) return;
+  function handleCerrar(id) {
+    setProyectoACerrar(id);
+  }
+
+  async function ejecutarCerrar() {
+    if (!proyectoACerrar) return;
+    const id = proyectoACerrar;
+    setProyectoACerrar(null);
     setErrorAccion('');
     try {
       const respuesta = await catalogoApi.cerrarProyecto(id);
@@ -65,7 +74,21 @@ export default function MisProductosPage() {
             <tbody>
               {misProyectos.map((proyecto) => (
                 <tr key={proyecto.id}>
-                  <td><Link to={`/proyecto/${proyecto.id}`}>{proyecto.titulo}</Link></td>
+                  <td>
+                    <div className="mis-productos-titulo">
+                      {proyecto.portada ? (
+                        <img
+                          src={miniatura(proyecto.portada, 96, 64)}
+                          alt=""
+                          loading="lazy"
+                          className="mis-productos-miniatura"
+                        />
+                      ) : (
+                        <span className="mis-productos-miniatura mis-productos-miniatura--vacia" aria-hidden="true" />
+                      )}
+                      <Link to={`/proyecto/${proyecto.id}`}>{proyecto.titulo}</Link>
+                    </div>
+                  </td>
                   <td>
                     {proyecto.categorias.map((item) => <Badge key={`c-${item.id}`} variant="info">{item.nombre}</Badge>)}
                     {proyecto.tecnologias.map((item) => <Badge key={`t-${item.id}`}>{item.nombre}</Badge>)}
@@ -88,6 +111,17 @@ export default function MisProductosPage() {
         </div>
       ) : (
         <EmptyCard>Aún no has publicado proyectos.</EmptyCard>
+      )}
+
+      {proyectoACerrar && (
+        <ConfirmDialog
+          abierto={Boolean(proyectoACerrar)}
+          titulo="Cerrar proyecto"
+          mensaje="¿Cerrar este proyecto? Dejará de aparecer en el catálogo público."
+          onConfirmar={ejecutarCerrar}
+          onCancelar={() => setProyectoACerrar(null)}
+          textoConfirmar="Cerrar proyecto"
+        />
       )}
     </>
   );
