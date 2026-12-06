@@ -60,6 +60,7 @@ function consulta(parametros) {
 const get = (ruta) => peticion('GET', ruta);
 const post = (ruta, cuerpo) => peticion('POST', ruta, cuerpo);
 const put = (ruta, cuerpo) => peticion('PUT', ruta, cuerpo);
+const del = (ruta) => peticion('DELETE', ruta);
 
 export const catalogoApi = {
   me: () => get('/me'),
@@ -72,6 +73,9 @@ export const catalogoApi = {
   editarProyecto: (id, datos) => put(`/proyectos/${id}`, datos),
   cerrarProyecto: (id) => post(`/proyectos/${id}/cerrar`),
   solicitarDemo: (id, datos) => post(`/proyectos/${id}/demo`, datos),
+  agregarImagenes: (id, imagenes) => post(`/proyectos/${id}/imagenes`, { imagenes }),
+  eliminarImagen: (id, idImagen) => del(`/proyectos/${id}/imagenes/${idImagen}`),
+  marcarPortada: (id, idImagen) => put(`/proyectos/${id}/imagenes/${idImagen}/portada`),
 
   ofertas: ({ page, q } = {}) => get(`/ofertas${consulta({ page, q })}`),
   oferta: (id) => get(`/ofertas/${id}`),
