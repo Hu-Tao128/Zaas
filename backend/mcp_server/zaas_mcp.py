@@ -23,7 +23,9 @@ if MCP_TRANSPORT not in ('stdio', 'sse'):
 
 mcp = FastMCP(
     'Zaas-Backend-MCP',
-    host=os.environ.get('MCP_HOST', '0.0.0.0'),
+    # Por seguridad, el servidor MCP escucha solo en loopback. Si necesitas
+    # SSE en una red privada, define MCP_HOST explícitamente y agrega auth.
+    host=os.environ.get('MCP_HOST', '127.0.0.1'),
     port=int(os.environ.get('MCP_PORT', '8001')),
 )
 
@@ -43,10 +45,17 @@ def ejecutar_pipeline_etl() -> dict:
 
 
 @mcp.tool()
-def generar_dataset_analitico(limite: int = 500) -> list:
-    """Genera un dataset limpio y plano listo para entrenamiento o análisis."""
+def generar_dataset_analitico(limite: int = 500,
+                              incluir_payload: bool = False) -> list:
+    """Exporta un dataset limpio; por defecto excluye ``payload_crudo``.
+
+    Solo habilita ``incluir_payload`` si el cliente MCP está autenticado y
+    existe una razón de negocio explícita para exponer datos crudos.
+    """
     with flask_app.app_context():
-        return exportar_dataset_limpio(limite=limite)
+        return exportar_dataset_limpio(
+            limite=limite, incluir_payload=incluir_payload
+        )
 
 
 if __name__ == '__main__':
