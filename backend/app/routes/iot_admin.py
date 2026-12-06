@@ -200,18 +200,21 @@ def telemetria_ecbd():
 @iot_admin_bp.get('/ecbd/dataset')
 def dataset_ecbd():
     info = _periodo_args()
+    limite = _entero_args('limite', 100, 1, 5000)
     filas = exportar_dataset_limpio(
-        limite=_entero_args('limite', 100, 1, 5000),
+        limite=min(limite + 1, 5000),
         desde=info['desde'],
         hasta=info['hasta'],
         modulo=_modulo_args(),
         id_dispositivo=_dispositivo_args(),
     )
+    truncado = len(filas) > limite
+    filas = filas[:limite]
     return jsonify(data={
         'periodo': serializar_periodo(info),
         'total': len(filas),
-        'registros': filas[:100],
-        'truncado': len(filas) > 100,
+        'registros': filas,
+        'truncado': truncado,
     })
 
 
