@@ -11,6 +11,8 @@ import RegisterPage from './pages/RegisterPage';
 import ComunicacionPage from './pages/ComunicacionPage';
 import AdminPage from './pages/AdminPage';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminIotPage from './pages/iot/AdminIotPage';
+import DispositivoDetallePage from './pages/iot/DispositivoDetallePage';
 import AgenteChatPage from './pages/AgenteChatPage';
 import CatalogoIndexPage from './pages/catalogo/CatalogoIndexPage';
 import DetalleProyectoPage from './pages/catalogo/DetalleProyectoPage';
@@ -98,6 +100,8 @@ export default function App() {
             } />
             <Route path="/admin" element={<ProtectedRoute><PageLoadingProvider><AdminPage /></PageLoadingProvider></ProtectedRoute>} />
             <Route path="/dashboard" element={<ProtectedRoute><PageLoadingProvider><AdminDashboard /></PageLoadingProvider></ProtectedRoute>} />
+            <Route path="/admin/iot" element={<ProtectedRoute><PageLoadingProvider><AdminIotPage /></PageLoadingProvider></ProtectedRoute>} />
+            <Route path="/admin/iot/dispositivos/:id" element={<ProtectedRoute><PageLoadingProvider><DispositivoDetallePage /></PageLoadingProvider></ProtectedRoute>} />
             <Route path="/catalogo/*" element={<RedirigirDesdeCatalogo />} />
             <Route path="/" element={<CatalogoArea />}>
               <Route index element={<Inicio />} />

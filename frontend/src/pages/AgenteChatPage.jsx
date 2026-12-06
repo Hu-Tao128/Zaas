@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import VisualizacionMensaje from '../components/iot/VisualizacionMensaje';
 import { useCatalogo } from '../context/CatalogoContext';
-import { enviarMensaje } from '../services/agenteApi';
+import { confirmarEtl, enviarMensaje } from '../services/agenteApi';
 import './agente.css';
 
 const ACCIONES_RAPIDAS = [
   { id: 'estado', etiqueta: 'Estado del ECBD', texto: '¿Cuál es el estado del ECBD?' },
+  { id: 'plataforma', etiqueta: 'Plataforma', texto: '¿Cómo va la plataforma?' },
+  { id: 'tendencia', etiqueta: 'Latencia 7 días', texto: 'Muéstrame la tendencia de latencia de los últimos 7 días' },
+  { id: 'dispositivos', etiqueta: 'Dispositivos sin ping', texto: '¿Qué dispositivos están sin ping?' },
+  { id: 'anomalias', etiqueta: 'Anomalías', texto: '¿Qué anomalías hay esta semana?' },
+  { id: 'glosario', etiqueta: 'Explícame latencia', texto: 'Explícame la latencia promedio' },
   { id: 'etl', etiqueta: 'Ejecutar ETL', texto: 'Ejecuta el ETL', soloAdmin: true },
   { id: 'dataset', etiqueta: 'Dataset (50)', texto: 'Genera un dataset de 50 registros' },
 ];
@@ -12,21 +19,38 @@ const ACCIONES_RAPIDAS = [
 const MENSAJE_INICIAL = {
   rol: 'agente',
   texto:
-    'Hola, soy el agente del ECBD de Zaas. Puedo consultar el estado del sistema, ' +
-    'ejecutar el ETL de saneamiento y generar datasets analíticos. ¿Qué necesitas?',
+    'Hola, soy el copiloto analítico del ECBD de Zaas. Puedo consultar KPIs, ' +
+    'explicar tendencias, revisar dispositivos, ejecutar el ETL y exportar datasets. ' +
+    '¿Qué necesitas?',
   accion: null,
 };
 
 function etiquetaAccion(accion) {
   switch (accion) {
-    case 'estado_ecbd':
-      return 'Consulta de estado';
+    case 'kpis_ecbd':
+      return 'Estado del ECBD';
+    case 'resumen_plataforma':
+      return 'Resumen de plataforma';
+    case 'tendencia_latencia':
+      return 'Tendencia de latencia';
+    case 'anomalias_recientes':
+      return 'Anomalías';
+    case 'estado_dispositivos':
+      return 'Dispositivos';
+    case 'comparar_periodos':
+      return 'Comparación';
+    case 'explicar_metrica':
+      return 'Glosario';
+    case 'consultar_telemetria':
+      return 'Telemetría';
+    case 'dataset':
+      return 'Dataset';
+    case 'etl_confirmacion':
+      return 'Confirmar ETL';
     case 'etl':
       return 'ETL ejecutado';
-    case 'etl_denegado':
+    case 'denegado':
       return 'Permiso insuficiente';
-    case 'dataset':
-      return 'Dataset generado';
     case 'ayuda':
       return 'Ayuda';
     default:
@@ -40,11 +64,13 @@ export default function AgenteChatPage() {
   const [mensajes, setMensajes] = useState([MENSAJE_INICIAL]);
   const [borrador, setBorrador] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  const [usadas, setUsadas] = useState([]);
   const finRef = useRef(null);
 
   useEffect(() => {
     finRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [mensajes, enviando]);
+  }, [mensajes, enviando, confirmando]);
 
   const enviar = useCallback(
     async (texto) => {
@@ -63,6 +89,7 @@ export default function AgenteChatPage() {
             rol: 'agente',
             texto: resultado.respuesta,
             accion: resultado.accion,
+            datos: resultado.datos,
           },
         ]);
       } catch (error) {
@@ -85,6 +112,37 @@ export default function AgenteChatPage() {
     [enviando],
   );
 
+  async function manejarConfirmacion(mensaje) {
+    const confirmacion = mensaje.datos?.confirmacion;
+    if (!confirmacion?.id || confirmando || usadas.includes(confirmacion.id)) return;
+    setConfirmando(true);
+    try {
+      const resultado = await confirmarEtl(confirmacion.id);
+      setUsadas((actuales) => [...actuales, confirmacion.id]);
+      setMensajes((actuales) => [
+        ...actuales,
+        {
+          rol: 'agente',
+          texto: resultado.respuesta,
+          accion: resultado.accion,
+          datos: resultado.datos,
+        },
+      ]);
+    } catch (error) {
+      setMensajes((actuales) => [
+        ...actuales,
+        {
+          rol: 'agente',
+          texto: error?.message || 'No pude confirmar el ETL.',
+          accion: 'error',
+          error: true,
+        },
+      ]);
+    } finally {
+      setConfirmando(false);
+    }
+  }
+
   function manejarEnvio(event) {
     event.preventDefault();
     enviar(borrador);
@@ -104,9 +162,9 @@ export default function AgenteChatPage() {
           <span className="agente-eyebrow">Asistente del sistema</span>
           <h1 id="agente-titulo">Agente ECBD</h1>
           <p className="agente-descripcion">
-            Conversa en lenguaje natural para consultar el estado del ECBD, ejecutar
-            el saneamiento de telemetrías y generar datasets analíticos. El agente
-            reutiliza las mismas herramientas que el servidor MCP del proyecto.
+            Consulta métricas, explica tendencias, revisa dispositivos y ejecuta
+            acciones administrativas con confirmación. El agente es determinista,
+            no usa un LLM y reutiliza la capa analítica del ECBD.
           </p>
         </div>
         <span className={`agente-rol ${esAdmin ? 'agente-rol--admin' : ''}`}>
@@ -116,21 +174,51 @@ export default function AgenteChatPage() {
 
       <div className="agente-chat card">
         <div className="agente-mensajes" role="log" aria-live="polite" aria-label="Conversación con el agente">
-          {mensajes.map((mensaje, indice) => (
-            <article
-              key={`${mensaje.rol}-${indice}`}
-              className={`agente-mensaje agente-mensaje--${mensaje.rol} ${
-                mensaje.error ? 'agente-mensaje--error' : ''
-              }`}
-            >
-              <div className="agente-burbuja">
-                {mensaje.rol === 'agente' && etiquetaAccion(mensaje.accion) && (
-                  <span className="agente-accion">{etiquetaAccion(mensaje.accion)}</span>
-                )}
-                <p className="agente-texto">{mensaje.texto}</p>
-              </div>
-            </article>
-          ))}
+          {mensajes.map((mensaje, indice) => {
+            const confirmacion = mensaje.datos?.confirmacion;
+            const yaUsada = confirmacion?.id && usadas.includes(confirmacion.id);
+            return (
+              <article
+                key={`${mensaje.rol}-${indice}`}
+                className={`agente-mensaje agente-mensaje--${mensaje.rol} ${
+                  mensaje.error ? 'agente-mensaje--error' : ''
+                }`}
+              >
+                <div className="agente-burbuja">
+                  {mensaje.rol === 'agente' && etiquetaAccion(mensaje.accion) && (
+                    <span className="agente-accion">{etiquetaAccion(mensaje.accion)}</span>
+                  )}
+                  <p className="agente-texto">{mensaje.texto}</p>
+
+                  <VisualizacionMensaje visualizaciones={mensaje.datos?.visualizaciones} />
+
+                  {mensaje.datos?.enlaces?.length > 0 && (
+                    <div className="agente-enlaces">
+                      {mensaje.datos.enlaces.map((enlace) => (
+                        <Link key={enlace.to} to={enlace.to}>{enlace.etiqueta} →</Link>
+                      ))}
+                    </div>
+                  )}
+
+                  {mensaje.accion === 'etl_confirmacion' && confirmacion && (
+                    <div className="agente-confirmacion">
+                      <p>
+                        Se procesarán <strong>{confirmacion.total_procesados ?? confirmacion.pendientes}</strong> registros.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={confirmando || yaUsada}
+                        onClick={() => manejarConfirmacion(mensaje)}
+                      >
+                        {yaUsada ? 'ETL confirmado' : confirmando ? 'Ejecutando…' : 'Confirmar ETL'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
 
           {enviando && (
             <div className="agente-mensaje agente-mensaje--agente">
@@ -174,7 +262,7 @@ export default function AgenteChatPage() {
               value={borrador}
               onChange={(event) => setBorrador(event.target.value)}
               onKeyDown={manejarTecla}
-              placeholder="Ej. ¿Cuál es el estado del ECBD?"
+              placeholder="Ej. Muéstrame la latencia de los últimos 7 días"
               rows={2}
               maxLength={500}
               disabled={enviando}
