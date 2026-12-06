@@ -8,6 +8,9 @@ import './agente.css';
 const ACCIONES_RAPIDAS = [
   { id: 'estado', etiqueta: 'Estado del ECBD', texto: '¿Cuál es el estado del ECBD?' },
   { id: 'plataforma', etiqueta: 'Plataforma', texto: '¿Cómo va la plataforma?' },
+  { id: 'marketplace', etiqueta: 'Salud del marketplace', texto: '¿Cuál es la salud financiera del marketplace?' },
+  { id: 'riesgo', etiqueta: 'Contratos en riesgo', texto: '¿Qué contratos están en riesgo?' },
+  { id: 'dataset-contratos', etiqueta: 'Dataset contratos', texto: 'Genera un dataset de contratos en riesgo' },
   { id: 'tendencia', etiqueta: 'Latencia 7 días', texto: 'Muéstrame la tendencia de latencia de los últimos 7 días' },
   { id: 'dispositivos', etiqueta: 'Dispositivos sin ping', texto: '¿Qué dispositivos están sin ping?' },
   { id: 'anomalias', etiqueta: 'Anomalías', texto: '¿Qué anomalías hay esta semana?' },
@@ -22,9 +25,10 @@ const ACCIONES_RAPIDAS = [
 const MENSAJE_INICIAL = {
   rol: 'agente',
   texto:
-    'Hola, soy el copiloto analítico del ECBD de Zaas. Puedo consultar KPIs, ' +
-    'explicar tendencias, detectar anomalías, evaluar la calidad de los datos, ' +
-    'ejecutar el ETL y exportar datasets. ¿Qué necesitas?',
+    'Hola, soy el copiloto analítico del ECBD de Zaas. Puedo consultar la ' +
+    'telemetría del ESP32-S3 y la salud financiera y operativa del marketplace: ' +
+    'Escrow, disputas, contratos en riesgo, demanda de tecnologías, calidad de ' +
+    'datos, ETL y exportación de datasets. ¿Qué necesitas?',
   accion: null,
 };
 
@@ -34,6 +38,12 @@ function etiquetaAccion(accion) {
       return 'Estado del ECBD';
     case 'resumen_plataforma':
       return 'Resumen de plataforma';
+    case 'metricas_marketplace':
+      return 'Salud del marketplace';
+    case 'riesgo_contratos':
+      return 'Riesgo de contratos';
+    case 'dataset_negocio':
+      return 'Dataset de negocio';
     case 'tendencia_latencia':
       return 'Tendencia de latencia';
     case 'anomalias_recientes':
@@ -173,9 +183,10 @@ export default function AgenteChatPage() {
           <span className="agente-eyebrow">Asistente del sistema</span>
           <h1 id="agente-titulo">Agente ECBD</h1>
           <p className="agente-descripcion">
-            Consulta métricas, explica tendencias, revisa dispositivos y ejecuta
-            acciones administrativas con confirmación. El agente es determinista,
-            no usa un LLM y reutiliza la capa analítica del ECBD.
+            Consulta la telemetría del ECBD y la salud financiera y operativa del
+            marketplace (Escrow, disputas, contratos y demanda tecnológica), revisa
+            dispositivos y ejecuta acciones administrativas con confirmación. El
+            agente es determinista, no usa un LLM y reutiliza la capa analítica.
           </p>
         </div>
         <span className={`agente-rol ${esAdmin ? 'agente-rol--admin' : ''}`}>

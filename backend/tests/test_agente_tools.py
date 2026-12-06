@@ -99,6 +99,11 @@ class AgenteToolsTest(unittest.TestCase):
             '¿Qué descubriste?': 'hallazgos_ecbd',
             '¿Qué tan confiables son los datos?': 'calidad_datos',
             'Evalúa el detector': 'evaluar_detector',
+            '¿Cuál es la salud financiera del marketplace?': 'metricas_marketplace',
+            '¿Cuánto hay retenido en Escrow?': 'metricas_marketplace',
+            '¿Qué contratos están en riesgo?': 'riesgo_contratos',
+            'Genera un dataset de contratos en riesgo': 'dataset_negocio',
+            'Exporta un CSV de demanda de tecnologías': 'dataset_negocio',
         }
         for mensaje, accion in casos.items():
             with self.subTest(mensaje=mensaje):

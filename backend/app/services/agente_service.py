@@ -26,6 +26,11 @@ from app.services.ecbd_mineria import (
     calidad_periodo,
     evaluar_detector,
 )
+from app.services.ecbd_negocio import (
+    detectar_riesgo_contratos,
+    exportar_dataset_negocio,
+    obtener_metricas_marketplace,
+)
 from app.services.ecbd_service import (
     exportar_dataset_limpio,
     simular_etl_saneamiento,
@@ -33,9 +38,24 @@ from app.services.ecbd_service import (
 from app.services.glosario_metricas import MetricaDesconocida, obtener_metrica
 from app.services.periodos import resolver_periodo, serializar_periodo
 
+PROMPT_SISTEMA = (
+    'Eres el copiloto analítico del ECBD de Zaas. Combinas la telemetría del '
+    'ESP32-S3 (latencia, memoria, anomalías y calidad de datos) con el '
+    'conocimiento de negocio del marketplace: contratos, pagos en Escrow, '
+    'liberaciones, disputas, incidencias, entregables, ofertas, postulaciones '
+    'y tecnologías. Respondes con métricas verificables, explicas su origen y, '
+    'cuando aplica, su fórmula; señalas cuándo los datos no permiten concluir. '
+    'No inventas cifras: toda '
+    'cifra proviene de las consultas analíticas del ECBD.'
+)
+
 MENSAJE_AYUDA = (
-    'Soy el copiloto analítico del ECBD de Zaas. Puedo ayudarte con:\n'
+    PROMPT_SISTEMA + '\n\nPuedo ayudarte con:\n'
     '• "¿Cuál es el estado del ECBD?" → KPIs, latencia y anomalías.\n'
+    '• "¿Cuál es la salud financiera del marketplace?" → Escrow, disputas y '
+    'contratos.\n'
+    '• "¿Qué contratos están en riesgo?" → entregables y vencimientos.\n'
+    '• "¿Qué tecnologías son más demandadas?" → ofertas y presupuesto.\n'
     '• "Muéstrame la tendencia de latencia de los últimos 7 días".\n'
     '• "¿Qué anomalías hay esta semana?" → alertas recientes.\n'
     '• "¿Qué dispositivos están sin ping?" → salud de dispositivos.\n'
@@ -45,11 +65,47 @@ MENSAJE_AYUDA = (
     '• "¿Qué tan confiables son los datos?" → calidad del dataset.\n'
     '• "Evalúa el detector" → precisión, recall y F1.\n'
     '• "Ejecuta el ETL" → saneamiento con confirmación.\n'
-    '• "Genera un dataset de 50 registros" → exportación limpia.\n'
+    '• "Genera un dataset de 50 registros" → exportación limpia de telemetría.\n'
+    '• "Genera un dataset de contratos en riesgo" → exportación OLTP.\n'
     'Escribe una de esas frases o usa los accesos rápidos.'
 )
 
 _REGLAS = [
+    {
+        'id': 'exportar_dataset_negocio',
+        'prioridad': 103,
+        'patrones': (
+            r'\bdataset\b.*\bcontrat', r'\bcontrat.*\bdataset\b',
+            r'\bcsv\b.*\bcontrat', r'\bcontrat.*\bcsv\b',
+            r'\bexporta.*\bcontrat', r'\bcontrat.*\bexporta\b',
+            r'\bdataset\b.*\btecnolog', r'\btecnolog.*\bdataset\b',
+            r'\bdataset\b.*\bdemanda\b', r'\bdemanda\b.*\bdataset\b',
+            r'\bcsv\b.*\btecnolog', r'\btecnolog.*\bcsv\b',
+            r'\bcsv\b.*\bdemanda\b', r'\bdemanda\b.*\bcsv\b',
+            r'\bexporta.*\btecnolog', r'\btecnolog.*\bexporta\b',
+            r'\bexporta.*\bdemanda\b', r'\bdemanda.*\bexporta\b',
+            r'\bcontratos_riesgo\b', r'\bdemanda_tecnologias\b',
+        ),
+    },
+    {
+        'id': 'riesgo_contratos',
+        'prioridad': 102,
+        'patrones': (
+            r'\briesgo\b', r'\bentregable', r'\bvenc', r'\batrasad',
+            r'\bretras', r'\bproxim.*\bentrega', r'\bsin revision\b',
+        ),
+    },
+    {
+        'id': 'metricas_marketplace',
+        'prioridad': 101,
+        'patrones': (
+            r'\bescrow\b', r'\bmarketplace\b', r'\bfinancier',
+            r'\bretenid', r'\bliberad', r'\bdisputa', r'\bconflictividad\b',
+            r'\btecnolog', r'\bdemandad', r'\bpresupuesto', r'\bnegocio\b',
+            r'\boperativ', r'\bcontratos?\b', r'\bpagos?\b', r'\bdinero\b',
+            r'\bsalud\b.*\b(?:negocio|financier|marketplace|operativ)',
+        ),
+    },
     {
         'id': 'explicar_metrica',
         'prioridad': 100,
@@ -244,6 +300,13 @@ def _extraer_parametros(texto: str, intencion: str) -> dict:
     parametros['limite'] = _extraer_limite(texto, intencion)
     if intencion == 'explicar_metrica':
         parametros['nombre_metrica'] = texto
+    if intencion == 'exportar_dataset_negocio':
+        if re.search(r'\btecnolog|\bdemanda\b', texto):
+            parametros['tipo_dataset'] = 'demanda_tecnologias'
+        else:
+            parametros['tipo_dataset'] = 'contratos_riesgo'
+    if intencion == 'riesgo_contratos':
+        parametros['dias_umbral'] = 5
     return parametros
 
 
@@ -273,6 +336,14 @@ def _linea(series, titulo='Tendencia'):
 
 def _barras(items, titulo='Distribución'):
     return {'tipo': 'barras', 'titulo': titulo, 'items': items}
+
+
+def _formatear_horas(valor):
+    return 'sin datos' if valor is None else f'{valor} h'
+
+
+def _formatear_monto(valor):
+    return f"${float(valor or 0):,.2f}"
 
 
 def _respuesta_kpis(datos: dict) -> dict:
@@ -348,6 +419,195 @@ def _respuesta_plataforma(datos: dict) -> dict:
                 {'etiqueta': 'Ver dashboard', 'to': '/dashboard'},
                 {'etiqueta': 'Ver consola IoT', 'to': '/admin/iot'},
             ],
+        },
+    }
+
+
+def _respuesta_metricas_negocio(datos: dict) -> dict:
+    contratos = datos['contratos']
+    escrow = datos['escrow']
+    disputas = datos['disputas']
+    incidencias = datos['incidencias']
+    demanda = datos['demanda_tecnologias']
+    riesgo = datos['riesgo_contratos']
+    top_tecnologias = demanda.get('top_5') or []
+
+    lineas = [
+        f"Contratos: {contratos['total']} totales · {contratos['activos']} activos",
+        f"Finalizados: {contratos['finalizados']} · cancelados: "
+        f"{contratos['cancelados']} · tasa de finalización: "
+        f"{contratos['tasa_finalizacion_pct']}%",
+        f"Escrow: {_formatear_monto(escrow['monto_retenido_actual'])} retenido · "
+        f"{_formatear_monto(escrow['monto_liberado_total'])} liberado · "
+        f"{_formatear_monto(escrow['monto_reembolsado_total'])} reembolsado",
+        f"Disputas: {disputas['total']} totales · {disputas['abiertas']} abiertas · "
+        f"conflictividad: {disputas['tasa_conflictividad_pct']}% · "
+        f"resolución promedio: "
+        f"{_formatear_horas(disputas['tiempo_promedio_resolucion_horas'])}",
+        f"Incidencias: {incidencias['total']} totales · {incidencias['abiertas']} "
+        f"abiertas · resolución promedio: "
+        f"{_formatear_horas(incidencias['tiempo_promedio_resolucion_horas'])}",
+        f"Ofertas: {demanda['total_ofertas']} · presupuesto promedio: "
+        f"{_formatear_monto(demanda['presupuesto_promedio_oferta'])}",
+    ]
+    if top_tecnologias:
+        lineas.append(
+            'Tecnologías más demandadas: ' + ', '.join(
+                f"{item['tecnologia']} ({item['ofertas']} ofertas)"
+                for item in top_tecnologias
+            )
+        )
+    if riesgo.get('en_riesgo'):
+        lineas.append(
+            f"Contratos activos en riesgo: {riesgo['en_riesgo']} "
+            f"({riesgo.get('alto', 0)} de nivel alto)"
+        )
+
+    return {
+        'accion': 'metricas_marketplace',
+        'respuesta': 'Salud financiera y operativa del marketplace:\n' + '\n'.join(lineas),
+        'datos': {
+            **datos,
+            'visualizaciones': _visualizaciones(
+                {
+                    'tipo': 'kpi',
+                    'titulo': 'Marketplace Zaas',
+                    'items': [
+                        _kpi('Contratos activos', contratos['activos']),
+                        _kpi('Retenido en Escrow',
+                             escrow['monto_retenido_actual'], 'MXN'),
+                        _kpi('Liberado',
+                             escrow['monto_liberado_total'], 'MXN'),
+                        _kpi('Disputas abiertas', disputas['abiertas']),
+                        _kpi('Conflictividad',
+                             disputas['tasa_conflictividad_pct'], '%'),
+                    ],
+                },
+                _barras(
+                    [
+                        {'etiqueta': item['tecnologia'], 'valor': item['ofertas']}
+                        for item in top_tecnologias
+                    ],
+                    'Tecnologías más demandadas (ofertas)',
+                ) if top_tecnologias else None,
+                _tabla(
+                    ['Tecnología', 'Ofertas', 'Postulaciones', 'Presupuesto promedio'],
+                    [
+                        [
+                            item['tecnologia'],
+                            item['ofertas'],
+                            item['postulaciones'],
+                            _formatear_monto(item['presupuesto_promedio']),
+                        ]
+                        for item in top_tecnologias
+                    ],
+                ) if top_tecnologias else None,
+            ),
+            'enlaces': [
+                {'etiqueta': 'Ver dashboard', 'to': '/dashboard'},
+                {'etiqueta': 'Ver contratos', 'to': '/contratos'},
+            ],
+        },
+    }
+
+
+def _respuesta_riesgo(datos: dict) -> dict:
+    resumen = datos['resumen']
+    filas = [
+        [
+            item['id_contrato'],
+            item['estado'].replace('_', ' '),
+            _formatear_monto(item['costo_acordado']),
+            item['entregables_pendientes'],
+            item['dias_max_sin_revision'] if item['dias_max_sin_revision'] is not None else '—',
+            item['nivel_riesgo'],
+            '; '.join(item['motivos']),
+        ]
+        for item in datos['contratos'][:10]
+    ]
+    return {
+        'accion': 'riesgo_contratos',
+        'respuesta': (
+            'Riesgo de contratos activos:\n'
+            f"Analizados: {resumen['activos_analizados']}\n"
+            f"En riesgo: {resumen['en_riesgo']} "
+            f"({resumen['alto']} alto · {resumen['medio']} medio)\n"
+            f"Entregables pendientes de revisión: {resumen['entregables_pendientes']}"
+        ),
+        'datos': {
+            **datos,
+            'visualizaciones': _visualizaciones(
+                {
+                    'tipo': 'kpi',
+                    'titulo': 'Riesgo de contratos',
+                    'items': [
+                        _kpi('Activos analizados', resumen['activos_analizados']),
+                        _kpi('En riesgo', resumen['en_riesgo']),
+                        _kpi('Riesgo alto', resumen['alto']),
+                        _kpi('Entregables pendientes',
+                             resumen['entregables_pendientes']),
+                    ],
+                },
+                _tabla(
+                    ['Contrato', 'Estado', 'Monto', 'Pendientes',
+                     'Días sin revisión', 'Nivel', 'Motivos'],
+                    filas,
+                ) if filas else None,
+            ),
+            'enlaces': [{'etiqueta': 'Ver contratos', 'to': '/contratos'}],
+        },
+    }
+
+
+def _respuesta_dataset_negocio(filas: list, parametros: dict) -> dict:
+    tipo = parametros.get('tipo_dataset', 'contratos_riesgo')
+    if tipo == 'demanda_tecnologias':
+        etiqueta = 'demanda de tecnologías'
+        columnas = ['ID', 'Proyecto', 'Categoría', 'Stack', 'Precio',
+                    'Demos', 'Contratos']
+        tabla = [
+            [
+                fila['id_proyecto'], fila['titulo'], fila['categoria'],
+                fila['stack'], _formatear_monto(fila['precio']),
+                fila['solicitudes_demo'], fila['contratos_generados'],
+            ]
+            for fila in filas[:10]
+        ]
+        enlaces = [{'etiqueta': 'Ver catálogo', 'to': '/catalogo/ofertas'}]
+    else:
+        etiqueta = 'contratos y riesgo'
+        columnas = ['ID', 'Estado', 'Monto', 'Duración', 'Entregables',
+                    'Incidencias', 'Disputas', 'Calificación', 'Riesgo']
+        tabla = [
+            [
+                fila['id_contrato'], fila['estado'].replace('_', ' '),
+                _formatear_monto(fila['costo_acordado']),
+                f"{fila['duracion_dias']} d" if fila['duracion_dias'] is not None else '—',
+                fila['entregables_total'], fila['numero_incidencias'],
+                fila['numero_disputas'],
+                fila['calificacion_final'] if fila['calificacion_final'] is not None else '—',
+                fila['nivel_riesgo'] or 'sin riesgo',
+            ]
+            for fila in filas[:10]
+        ]
+        enlaces = [{'etiqueta': 'Ver contratos', 'to': '/contratos'}]
+
+    return {
+        'accion': 'dataset_negocio',
+        'respuesta': (
+            f'Preparé {len(filas)} filas del dataset de {etiqueta}.\n'
+            'Incluye datos limpios de las tablas OLTP, sin payload de '
+            'telemetría. La misma consulta está disponible en el servidor MCP '
+            'como CSV.'
+        ),
+        'datos': {
+            'tipo': tipo,
+            'total': len(filas),
+            'muestra': filas[:5],
+            'visualizaciones': _visualizaciones(
+                _tabla(columnas, tabla) if tabla else None
+            ),
+            'enlaces': enlaces,
         },
     }
 
@@ -802,6 +1062,23 @@ def responder(mensaje: str, es_admin: bool = False) -> dict:
     periodo_kwargs = _kwargs_periodo(parametros)
     modulo = parametros.get('modulo')
     id_dispositivo = parametros.get('id_dispositivo')
+
+    if intencion == 'metricas_marketplace':
+        return _respuesta_metricas_negocio(obtener_metricas_marketplace())
+
+    if intencion == 'riesgo_contratos':
+        return _respuesta_riesgo(detectar_riesgo_contratos(
+            dias_umbral=parametros.get('dias_umbral', 5),
+            limite=parametros.get('limite', 20),
+        ))
+
+    if intencion == 'exportar_dataset_negocio':
+        filas = exportar_dataset_negocio(
+            tipo=parametros.get('tipo_dataset', 'contratos_riesgo'),
+            limite=parametros.get('limite', 50),
+            formato='json',
+        )
+        return _respuesta_dataset_negocio(filas, parametros)
 
     if intencion == 'hallazgos_ecbd':
         datos = analizar_periodo(
