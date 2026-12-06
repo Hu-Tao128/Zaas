@@ -196,12 +196,16 @@ La metodología completa está en [`ECBD_KDD.md`](./ECBD_KDD.md).
 
 ## 6. Agente ECBD
 
-El agente es **determinista, sin LLM y exclusivo de administradores**. Las tools
-son:
+El agente es **determinista, sin LLM y exclusivo de administradores**. Combina
+la telemetría del ESP32-S3 con conocimiento de negocio extraído de las tablas
+OLTP del marketplace. Las tools son:
 
 | Tool | Acción | Escritura |
 |---|---|---|
 | `resumen_plataforma` | Métricas de plataforma + ECBD | No |
+| `metricas_marketplace` | Escrow, disputas, contratos, incidencias y demanda tecnológica | No |
+| `riesgo_contratos` | Contratos activos con entregables vencidos o sin revisar | No |
+| `dataset_negocio` | Dataset OLTP de contratos o demanda tecnológica | No |
 | `kpis_ecbd` | KPIs filtrados | No |
 | `tendencia_latencia` | Serie temporal | No |
 | `anomalias_recientes` | Anomalías | No |
@@ -287,6 +291,8 @@ Archivos relevantes:
 - `tests/test_iot_ecbd.py`: ingesta, ETL, KPIs.
 - `tests/test_iot_admin.py`: API admin, dispositivos, CSV, auditoría.
 - `tests/test_ecbd_mineria.py`: calidad, detección, tendencia, evaluación.
+- `tests/test_ecbd_negocio.py`: Escrow, disputas, demanda tecnológica,
+  riesgo de contratos y datasets OLTP.
 - `tests/test_agente_tools.py`: intenciones, dataset, confirmación ETL.
 
 Simulador de telemetría realista:

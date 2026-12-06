@@ -341,11 +341,16 @@ El servidor MCP de Zaas (`backend/mcp_server/zaas_mcp.py`) expone:
 - `obtener_estado_ecbd`
 - `ejecutar_pipeline_etl`
 - `generar_dataset_analitico`
+- `obtener_metricas_marketplace` (solo lectura: Escrow, disputas, contratos,
+  incidencias, tecnologías demandadas y riesgo)
+- `exportar_dataset_contratos` (CSV limpio de contratos/entregas/calificaciones
+  o de demanda tecnológica; también admite `formato="json"`)
 
 **No conectes el ESP-Claw como cliente MCP a Zaas en producción.** El servidor
-no tiene autenticación y expone el ETL y el dataset completos. Si se ejecuta con
-`MCP_TRANSPORT=sse` en `0.0.0.0:8001`, cualquier equipo de la red podría
-ejecutar el ETL.
+no tiene autenticación y expone el ETL y los datasets completos, incluidos los
+KPIs de negocio. Si se ejecuta con `MCP_TRANSPORT=sse` en `0.0.0.0:8001`,
+cualquier equipo de la red podría ejecutar el ETL o extraer datos del
+marketplace.
 
 Ruta recomendada:
 

@@ -232,6 +232,28 @@ GET /api/v1/admin/ecbd/evaluacion
 - “¿Qué tan confiables son los datos?”
 - “Detecta anomalías”
 - “Evalúa el detector”
+- “¿Cuál es la salud financiera del marketplace?”
+- “¿Qué contratos están en riesgo?”
+- “¿Qué tecnologías son más demandadas?”
+- “Genera un dataset de contratos en riesgo”
+
+### Conocimiento de negocio (OLTP)
+
+Además de la telemetría, el ECBD consulta las tablas transaccionales del
+marketplace sin modificarlas:
+
+| Fuente | Conocimiento extraído |
+|---|---|
+| `contrato`, `pago`, `liberacion` | Monto retenido en Escrow vs. liberado y tasa de finalización/cancelación. |
+| `disputa`, `incidencia` | Tasa de conflictividad y tiempo promedio de resolución. |
+| `oferta_trabajo`, `postulacion`, `tecnologia` | Top 5 de tecnologías demandadas y presupuesto promedio por oferta. |
+| `entregable`, `contrato` | Contratos activos con entregables vencidos, sin revisar o sin registrar. |
+| `contrato`, `entregable`, `calificacion` | Dataset `contratos_riesgo` para clasificación/regresión. |
+| `proyecto`, `categoria`, `tecnologia`, `solicitud_demo` | Dataset `demanda_tecnologias` para análisis de mercado. |
+
+Las herramientas MCP asociadas son `obtener_metricas_marketplace` y
+`exportar_dataset_contratos`. El agente determinista las expone como
+`metricas_marketplace`, `riesgo_contratos` y `dataset_negocio`.
 
 ---
 
