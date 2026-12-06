@@ -11,6 +11,9 @@ const ACCIONES_RAPIDAS = [
   { id: 'tendencia', etiqueta: 'Latencia 7 días', texto: 'Muéstrame la tendencia de latencia de los últimos 7 días' },
   { id: 'dispositivos', etiqueta: 'Dispositivos sin ping', texto: '¿Qué dispositivos están sin ping?' },
   { id: 'anomalias', etiqueta: 'Anomalías', texto: '¿Qué anomalías hay esta semana?' },
+  { id: 'hallazgos', etiqueta: '¿Qué descubriste?', texto: '¿Qué descubriste en los últimos 30 días?' },
+  { id: 'calidad', etiqueta: 'Calidad de datos', texto: '¿Qué tan confiables son los datos?' },
+  { id: 'evaluacion', etiqueta: 'Evaluar detector', texto: 'Evalúa el detector' },
   { id: 'glosario', etiqueta: 'Explícame latencia', texto: 'Explícame la latencia promedio' },
   { id: 'etl', etiqueta: 'Ejecutar ETL', texto: 'Ejecuta el ETL', soloAdmin: true },
   { id: 'dataset', etiqueta: 'Dataset (50)', texto: 'Genera un dataset de 50 registros' },
@@ -20,8 +23,8 @@ const MENSAJE_INICIAL = {
   rol: 'agente',
   texto:
     'Hola, soy el copiloto analítico del ECBD de Zaas. Puedo consultar KPIs, ' +
-    'explicar tendencias, revisar dispositivos, ejecutar el ETL y exportar datasets. ' +
-    '¿Qué necesitas?',
+    'explicar tendencias, detectar anomalías, evaluar la calidad de los datos, ' +
+    'ejecutar el ETL y exportar datasets. ¿Qué necesitas?',
   accion: null,
 };
 
@@ -43,6 +46,14 @@ function etiquetaAccion(accion) {
       return 'Glosario';
     case 'consultar_telemetria':
       return 'Telemetría';
+    case 'hallazgos_ecbd':
+      return 'Hallazgos';
+    case 'calidad_datos':
+      return 'Calidad de datos';
+    case 'detectar_anomalias':
+      return 'Detección robusta';
+    case 'evaluar_detector':
+      return 'Evaluación del detector';
     case 'dataset':
       return 'Dataset';
     case 'etl_confirmacion':

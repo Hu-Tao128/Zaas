@@ -7,6 +7,8 @@ import { useIotResource } from '../../hooks/useIotResource';
 import IotAnomalias from './IotAnomalias';
 import IotDataset from './IotDataset';
 import IotDispositivos from './IotDispositivos';
+import IotEvaluacion from './IotEvaluacion';
+import IotHallazgos from './IotHallazgos';
 import IotResumen from './IotResumen';
 import IotTelemetria from './IotTelemetria';
 import { construirQuery } from './iotUtils';
@@ -16,6 +18,8 @@ import '../admin.css';
 
 const TABS = [
   { id: 'resumen', etiqueta: 'Resumen' },
+  { id: 'hallazgos', etiqueta: 'Hallazgos' },
+  { id: 'evaluacion', etiqueta: 'Evaluación' },
   { id: 'dispositivos', etiqueta: 'Dispositivos' },
   { id: 'telemetria', etiqueta: 'Telemetría' },
   { id: 'anomalias', etiqueta: 'Anomalías' },
@@ -140,6 +144,8 @@ export default function AdminIotPage() {
             {resumen.result?.data && <IotResumen data={resumen.result.data} />}
           </>
         )}
+        {tab === 'hallazgos' && <IotHallazgos filtros={filtros} />}
+        {tab === 'evaluacion' && <IotEvaluacion />}
         {tab === 'dispositivos' && <IotDispositivos />}
         {tab === 'telemetria' && <IotTelemetria filtros={filtros} />}
         {tab === 'anomalias' && <IotAnomalias filtros={filtros} />}
