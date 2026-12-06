@@ -12,7 +12,7 @@ export default function IotDataset({ filtros }) {
   const [procesando, setProcesando] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const [fallo, setFallo] = useState('');
-  const registros = result?.registros || [];
+  const registros = result?.data?.registros || [];
 
   async function prepararEtl() {
     setFallo('');
@@ -101,7 +101,7 @@ export default function IotDataset({ filtros }) {
             </table>
           </div>
         )}
-        {result?.truncado && <p className="iot-note">Vista previa limitada a 100 filas. Descarga el CSV para el resto.</p>}
+        {result?.data?.truncado && <p className="iot-note">Vista previa limitada a 100 filas. Descarga el CSV para el resto.</p>}
       </section>
 
       <section className="card iot-panel">
