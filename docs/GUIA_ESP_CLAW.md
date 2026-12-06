@@ -218,11 +218,18 @@ local API_KEY = "<API_KEY>"
 
 local function enviar()
   local info = system.info()
+  local memoria = math.floor((info.sram_free or 0) / 1024)
+
+  -- Si puedes medir la captura real, usa la diferencia de system.millis()
+  -- alrededor de la captura/encode. Para una demo, simula variación:
+  local latencia = 30 + math.random(0, 70)
+  local anomalia = latencia > 90 or memoria < 100
+
   local body = json.encode({
     modulo = "camara",
-    latencia_ms = 42.5,
-    memoria_libre_kb = math.floor((info.sram_free or 0) / 1024),
-    anomalia = false,
+    latencia_ms = latencia,
+    memoria_libre_kb = memoria,
+    anomalia = anomalia,
     resumen_agente = "telemetria periodica ESP-Claw"
   })
 
@@ -248,6 +255,12 @@ end
 
 > La API key queda almacenada en el dispositivo. Usa una clave exclusiva para
 > este equipo y rótala si sospechas que se filtró.
+
+> **No dejes `latencia_ms` fijo.** Si todos los registros envían `42.5`, el
+> ECBD marca `latencia_constante` y la puntuación de calidad baja. Para una
+> prueba de la capa KDD, simula variación; para producción, mide la latencia
+> real de captura/procesamiento y envía `anomalia = true` cuando supere tu
+> umbral operativo.
 
 ### 7.2 Ejecutar en segundo plano
 
@@ -402,6 +415,10 @@ Cabecera obligatoria: `X-Device-API-Key`.
 - `anomalia`: booleano o `"true"`/`"false"`/`"si"`/`"no"`.
 - `resumen_agente`: máximo 500 caracteres.
 - Cuerpo máximo: 8 KB.
+
+> El `42.5` del ejemplo es solo ilustrativo. Si tu firmware lo envía fijo, el
+> ECBD lo detectará como `latencia_constante` y la calidad bajará. Para probar
+> la minería usa `backend/scripts/simular_telemetria.py` o varía la latencia.
 
 ### `POST /api/v1/dispositivos/evento`
 

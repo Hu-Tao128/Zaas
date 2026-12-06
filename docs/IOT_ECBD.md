@@ -126,6 +126,9 @@ requieren `X-CSRFToken`.
 | GET | `/ecbd/tendencia` | Series de latencia, registros y anomalías |
 | GET | `/ecbd/anomalias` | Anomalías paginadas |
 | GET | `/ecbd/telemetria` | Telemetría paginada y sanitizada |
+| GET | `/ecbd/calidad` | Calidad de datos del periodo |
+| GET | `/ecbd/hallazgos` | Flujo KDD: calidad, detección, tendencia e insights |
+| GET | `/ecbd/evaluacion` | Evaluación del detector con dataset sintético |
 | GET | `/ecbd/dataset` | Vista previa de registros procesados |
 | GET | `/ecbd/dataset.csv` | Descarga CSV sin payload crudo |
 | POST | `/ecbd/etl` | Simulación (`dry_run`) o ejecución (`confirmar`) |
@@ -173,6 +176,22 @@ requieren `X-CSRFToken`.
 Compara el periodo actual con el inmediatamente anterior de la misma duración
 para registros, anomalías y latencia promedio.
 
+### Capa KDD
+
+El módulo incluye un flujo de Extracción de Conocimientos de Bases de Datos:
+
+1. **Calidad de datos:** valores únicos, ratio constante, nulos y puntuación
+   0–100. Detecta telemetría sintética o sensores bloqueados.
+2. **Detección robusta:** z-score basado en mediana/MAD por módulo, con
+   respaldo IQR y desviación. Umbral configurable (3.5 por defecto).
+3. **Tendencia:** regresión lineal sobre la latencia promedio, con dirección,
+   cambio porcentual y R².
+4. **Evaluación:** dataset sintético etiquetado con anomalías fuertes y ruido
+   normal; calcula precisión, recall, F1 y matriz de confusión.
+5. **Conocimiento:** hallazgos priorizados con severidad y acción sugerida.
+
+La metodología completa está en [`ECBD_KDD.md`](./ECBD_KDD.md).
+
 ---
 
 ## 6. Agente ECBD
@@ -190,6 +209,10 @@ son:
 | `comparar_periodos` | Actual vs anterior | No |
 | `explicar_metrica` | Glosario | No |
 | `consultar_telemetria` | Filas sanitizadas | No |
+| `calidad_datos` | Puntuación y alertas de calidad | No |
+| `hallazgos_ecbd` | Calidad, anomalías, tendencia e insights | No |
+| `detectar_anomalias` | Detección robusta con score | No |
+| `evaluar_detector` | Precisión, recall, F1 y matriz de confusión | No |
 | `ejecutar_etl` | Saneamiento con confirmación | Sí |
 | `exportar_dataset` | Dataset sin payload crudo | No |
 
@@ -208,7 +231,8 @@ El nonce expira en 120 segundos y solo sirve para el usuario que lo solicitó.
 
 Rutas:
 
-- `/admin/iot`: resumen, dispositivos, telemetría, anomalías y dataset.
+- `/admin/iot`: resumen, hallazgos, evaluación, dispositivos, telemetría,
+  anomalías y dataset.
 - `/admin/iot/dispositivos/:id`: detalle del dispositivo.
 
 Características:
@@ -216,6 +240,8 @@ Características:
 - Filtros por periodo, módulo y dispositivo.
 - Gráfica de latencia con tabla accesible.
 - Barras de eventos por módulo.
+- Panel de hallazgos con calidad de datos y anomalías estadísticas.
+- Panel de evaluación con precisión, recall, F1 y matriz de confusión.
 - Registro de dispositivos con API key de una sola visualización.
 - Rotación y activación/desactivación con confirmación.
 - Descarga CSV sin `payload_crudo`.
@@ -260,7 +286,15 @@ Archivos relevantes:
 
 - `tests/test_iot_ecbd.py`: ingesta, ETL, KPIs.
 - `tests/test_iot_admin.py`: API admin, dispositivos, CSV, auditoría.
+- `tests/test_ecbd_mineria.py`: calidad, detección, tendencia, evaluación.
 - `tests/test_agente_tools.py`: intenciones, dataset, confirmación ETL.
+
+Simulador de telemetría realista:
+
+```bash
+cd backend
+python scripts/simular_telemetria.py --registros 400 --dias 7 --contaminacion 0.05
+```
 
 Frontend:
 
@@ -280,6 +314,10 @@ npm run build
 | KPIs y series | Implementado |
 | Consola IoT | Implementado |
 | Agente con tools analíticas | Implementado |
+| Calidad de datos y hallazgos | Implementado |
+| Detección robusta y tendencia | Implementado |
+| Evaluación con dataset etiquetado | Implementado |
+| Simulador de telemetría | Implementado |
 | ETL con confirmación y auditoría | Implementado |
 | Firmware ESP32 / ESP-Claw | Guía lista; firmware no incluido en el repo |
 | HMAC / anti-replay | Pendiente |

@@ -266,9 +266,13 @@ pasos, y las acciones administrativas quedan en `auditoria_agente`.
 
 La consola de IoT y ECBD vive en `/admin/iot` y permite consultar el resumen,
 gestionar dispositivos, revisar telemetría y anomalías, descargar datasets sin
-`payload_crudo` y ejecutar el ETL con confirmación. La guía de conexión del
-ESP32-S3 con ESP-Claw está en [`docs/GUIA_ESP_CLAW.md`](docs/GUIA_ESP_CLAW.md)
-y la referencia técnica del módulo en [`docs/IOT_ECBD.md`](docs/IOT_ECBD.md).
+`payload_crudo` y ejecutar el ETL con confirmación. También incluye el flujo
+KDD de calidad de datos, detección robusta de anomalías, tendencia, hallazgos
+accionables y evaluación del detector con un dataset sintético etiquetado. La
+guía de conexión del ESP32-S3 con ESP-Claw está en
+[`docs/GUIA_ESP_CLAW.md`](docs/GUIA_ESP_CLAW.md), la referencia técnica en
+[`docs/IOT_ECBD.md`](docs/IOT_ECBD.md) y la metodología KDD en
+[`docs/ECBD_KDD.md`](docs/ECBD_KDD.md).
 
 ## 6. API y archivos para mantenimiento
 
