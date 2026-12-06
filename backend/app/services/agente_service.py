@@ -34,7 +34,7 @@ MENSAJE_AYUDA = (
     '• "Muéstrame la tendencia de latencia de los últimos 7 días".\n'
     '• "¿Qué anomalías hay esta semana?" → alertas recientes.\n'
     '• "¿Qué dispositivos están sin ping?" → salud de dispositivos.\n'
-    '• "Compara la plataforma con el mes pasado".\n'
+    '• "Compara el ECBD con el periodo anterior".\n'
     '• "Explícame la latencia promedio" → glosario de métricas.\n'
     '• "Ejecuta el ETL" → saneamiento con confirmación.\n'
     '• "Genera un dataset de 50 registros" → exportación limpia.\n'
@@ -331,6 +331,9 @@ def _respuesta_tendencia(datos: dict) -> dict:
         }
         for serie in datos['series']
     ]
+    # La latencia y los conteos tienen escalas distintas; el chat grafica la
+    # latencia y deja los conteos en la tabla/consola para no distorsionar el eje.
+    series_chat = [serie for serie in series if serie['nombre'] == 'Latencia promedio']
     return {
         'accion': 'tendencia_latencia',
         'respuesta': (
@@ -341,7 +344,7 @@ def _respuesta_tendencia(datos: dict) -> dict:
         ),
         'datos': {
             **datos,
-            'visualizaciones': _visualizaciones(_linea(series, 'Latencia y actividad')),
+            'visualizaciones': _visualizaciones(_linea(series_chat, 'Latencia promedio')),
             'enlaces': [{'etiqueta': 'Abrir consola IoT', 'to': '/admin/iot'}],
         },
     }
