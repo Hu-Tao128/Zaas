@@ -22,6 +22,31 @@ export async function obtenerSesionAgente() {
   return datos;
 }
 
+export async function confirmarEtl(id) {
+  if (!csrfToken) await obtenerSesionAgente();
+
+  let respuesta;
+  try {
+    respuesta = await fetch(`${BASE}/confirmar`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken,
+      },
+      body: JSON.stringify({ id }),
+    });
+  } catch {
+    throw new AgenteApiError('No se pudo conectar con el servidor.', 0);
+  }
+
+  const datos = await respuesta.json().catch(() => null);
+  if (!respuesta.ok) {
+    throw new AgenteApiError(datos?.error || 'No se pudo confirmar el ETL.', respuesta.status);
+  }
+  return datos;
+}
+
 export async function enviarMensaje(mensaje) {
   if (!csrfToken) await obtenerSesionAgente();
 

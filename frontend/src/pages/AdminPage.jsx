@@ -19,7 +19,9 @@ const modules = [
     to: '?modulo=contratos', action: 'Ver contratos' },
   { title: 'Pagos y disputas', description: 'Consulta los pagos en Escrow y atiende las disputas.',
     to: '?modulo=pagos', action: 'Ver pagos y disputas' },
-  { title: 'Agente ECBD', description: 'Conversa con el agente para consultar el estado, ejecutar el ETL y generar datasets.',
+  { title: 'IoT y ECBD', description: 'Consulta dispositivos, telemetría, anomalías y datasets.',
+    to: '/admin/iot', action: 'Abrir consola IoT' },
+  { title: 'Agente ECBD', description: 'Conversa con el agente para consultar métricas, explicar tendencias y ejecutar el ETL.',
     to: '/agente', action: 'Abrir agente' },
 ];
 

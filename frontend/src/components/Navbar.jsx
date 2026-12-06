@@ -14,6 +14,7 @@ const ENLACES_PRINCIPALES = [
 
 const ENLACES_ADMIN = [
   { to: '/dashboard', label: 'Dashboard' },
+  { to: '/admin/iot', label: 'IoT / ECBD' },
   { to: '/admin', label: 'Panel administrativo' },
   { to: '/agente', label: 'Agente' },
 ];

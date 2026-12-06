@@ -45,3 +45,6 @@ keys/*.json
 backend/keys/*.json
 !keys/placeholder
 backend/keys/
+
+# Script Lua local del dispositivo: contiene la API key de Zaas
+/zaas_telemetry.lua
