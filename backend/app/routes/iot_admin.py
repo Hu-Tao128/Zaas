@@ -22,6 +22,11 @@ from app.services.ecbd_analitica import (
     obtener_kpis_ecbd,
     obtener_tendencia_latencia,
 )
+from app.services.ecbd_mineria import (
+    analizar_periodo,
+    calidad_periodo,
+    evaluar_detector,
+)
 from app.services.ecbd_service import (
     ejecutar_etl_saneamiento,
     exportar_dataset_limpio,
@@ -114,6 +119,17 @@ def _bool_args(nombre, por_defecto=False):
     return str(valor).strip().lower() in {'1', 'true', 't', 'si', 'sí', 'yes', 'on'}
 
 
+def _float_args(nombre, por_defecto, minimo=0.0, maximo=10.0):
+    valor = request.args.get(nombre)
+    if valor in (None, ''):
+        return por_defecto
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f'{nombre} debe ser un número.') from error
+    return max(minimo, min(numero, maximo))
+
+
 def _json_dict():
     datos = request.get_json(silent=True)
     if not isinstance(datos, dict):
@@ -195,6 +211,37 @@ def telemetria_ecbd():
         limite=_entero_args('limite', 20, 1, 200),
         offset=_entero_args('offset', 0, 0, 100000),
     ))
+
+
+@iot_admin_bp.get('/ecbd/calidad')
+def calidad_ecbd():
+    info = _periodo_args()
+    return jsonify(calidad_periodo(
+        info['clave'], info['desde'], info['hasta'],
+        modulo=_modulo_args(), id_dispositivo=_dispositivo_args(),
+    ))
+
+
+@iot_admin_bp.get('/ecbd/hallazgos')
+def hallazgos_ecbd():
+    info = _periodo_args()
+    return jsonify(analizar_periodo(
+        info['clave'], info['desde'], info['hasta'],
+        modulo=_modulo_args(), id_dispositivo=_dispositivo_args(),
+        umbral=_float_args('umbral', 3.5, 1.0, 10.0),
+    ))
+
+
+@iot_admin_bp.get('/ecbd/evaluacion')
+def evaluacion_ecbd():
+    resultado = evaluar_detector(
+        umbral=_float_args('umbral', 3.5, 1.0, 10.0),
+        n=_entero_args('n', 400, 30, 5000),
+        contaminacion=_float_args('contaminacion', 0.05, 0.01, 0.4),
+        ruido_normal=_float_args('ruido', 0.01, 0.0, 0.2),
+        semilla=_entero_args('semilla', 42, 0, 1000000),
+    )
+    return jsonify(data=resultado)
 
 
 @iot_admin_bp.get('/ecbd/dataset')

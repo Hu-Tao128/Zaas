@@ -96,6 +96,9 @@ class AgenteToolsTest(unittest.TestCase):
             '¿Cómo va la plataforma?': 'resumen_plataforma',
             'Dame los últimos registros de telemetría': 'consultar_telemetria',
             'Genera un dataset de 10 registros': 'dataset',
+            '¿Qué descubriste?': 'hallazgos_ecbd',
+            '¿Qué tan confiables son los datos?': 'calidad_datos',
+            'Evalúa el detector': 'evaluar_detector',
         }
         for mensaje, accion in casos.items():
             with self.subTest(mensaje=mensaje):

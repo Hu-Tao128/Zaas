@@ -21,6 +21,11 @@ from app.services.ecbd_analitica import (
     obtener_resumen_plataforma,
     obtener_tendencia_latencia,
 )
+from app.services.ecbd_mineria import (
+    analizar_periodo,
+    calidad_periodo,
+    evaluar_detector,
+)
 from app.services.ecbd_service import (
     exportar_dataset_limpio,
     simular_etl_saneamiento,
@@ -36,6 +41,9 @@ MENSAJE_AYUDA = (
     '• "¿Qué dispositivos están sin ping?" → salud de dispositivos.\n'
     '• "Compara el ECBD con el periodo anterior".\n'
     '• "Explícame la latencia promedio" → glosario de métricas.\n'
+    '• "¿Qué descubriste?" → hallazgos, calidad y anomalías estadísticas.\n'
+    '• "¿Qué tan confiables son los datos?" → calidad del dataset.\n'
+    '• "Evalúa el detector" → precisión, recall y F1.\n'
     '• "Ejecuta el ETL" → saneamiento con confirmación.\n'
     '• "Genera un dataset de 50 registros" → exportación limpia.\n'
     'Escribe una de esas frases o usa los accesos rápidos.'
@@ -47,6 +55,29 @@ _REGLAS = [
         'prioridad': 100,
         'patrones': (r'\bexplica', r'\bqué es\b', r'\bque es\b', r'\bcómo se calcula\b',
                      r'\bcomo se calcula\b', r'\bdefinición\b', r'\bdefinicion\b'),
+    },
+    {
+        'id': 'evaluar_detector',
+        'prioridad': 99,
+        'patrones': (r'\beval[uú]a', r'\bevaluar\b', r'\bprecisi[oó]n\b',
+                     r'\brecall\b', r'\bf1\b', r'\bdetector\b'),
+    },
+    {
+        'id': 'calidad_datos',
+        'prioridad': 98,
+        'patrones': (r'\bcalidad\b', r'\bconfiable', r'\bconstante',
+                     r'\bsint[eé]tic', r'\bfiable', r'\bdatos raros\b'),
+    },
+    {
+        'id': 'hallazgos_ecbd',
+        'prioridad': 97,
+        'patrones': (r'\bhallazgo', r'\bdescubr', r'\binsight', r'\bpatr[oó]n',
+                     r'\bqu[eé] encontraste', r'\bconocimiento', r'\bminer[ií]a'),
+    },
+    {
+        'id': 'detectar_anomalias',
+        'prioridad': 96,
+        'patrones': (r'\bdetect', r'\boutlier', r'\bat[ií]pic'),
     },
     {
         'id': 'estado_dispositivos',
@@ -477,6 +508,162 @@ def _respuesta_glosario(ficha: dict) -> dict:
     }
 
 
+def _respuesta_calidad(datos: dict) -> dict:
+    calidad = datos['calidad']
+    filas = [
+        [alerta['severidad'], alerta['codigo'], alerta['mensaje']]
+        for alerta in calidad['alertas']
+    ]
+    return {
+        'accion': 'calidad_datos',
+        'respuesta': (
+            f"Calidad de datos ({datos['periodo']['etiqueta']}): "
+            f"{calidad['puntuacion']}/100 · fiabilidad {calidad['fiabilidad']}.\n"
+            f"Latencia: {calidad['latencia']['valores_unicos']} valores únicos "
+            f"en {calidad['latencia']['con_dato']} lecturas."
+        ),
+        'datos': {
+            **datos,
+            'visualizaciones': _visualizaciones(
+                {
+                    'tipo': 'kpi',
+                    'titulo': 'Calidad de datos',
+                    'items': [
+                        _kpi('Puntuación', calidad['puntuacion']),
+                        _kpi('Latencia única', calidad['latencia']['valores_unicos']),
+                        _kpi('Nulos de latencia', calidad['latencia']['nulos']),
+                        _kpi('Nulos de memoria', calidad['memoria']['nulos']),
+                    ],
+                },
+                _tabla(['Severidad', 'Código', 'Mensaje'], filas),
+            ),
+            'enlaces': [{'etiqueta': 'Ver hallazgos', 'to': '/admin/iot?tab=hallazgos'}],
+        },
+    }
+
+
+def _respuesta_hallazgos(datos: dict) -> dict:
+    resumen = datos['resumen']
+    insights = datos['insights']
+    filas = [
+        [item['severidad'], item['titulo'], item['detalle'], item['accion']]
+        for item in insights[:8]
+    ]
+    return {
+        'accion': 'hallazgos_ecbd',
+        'respuesta': (
+            f"Hallazgos del periodo ({datos['periodo']['etiqueta']}):\n"
+            f"Registros analizados: {resumen['total_registros']}\n"
+            f"Calidad: {resumen['puntuacion_calidad']}/100\n"
+            f"Anomalías estadísticas: {resumen['anomalias_detectadas']}\n"
+            f"Tendencia: {resumen['tendencia']}\n"
+            f"Hallazgos: {resumen['hallazgos']}"
+        ),
+        'datos': {
+            **datos,
+            'visualizaciones': _visualizaciones(
+                {
+                    'tipo': 'kpi',
+                    'titulo': 'Hallazgos del ECBD',
+                    'items': [
+                        _kpi('Calidad', resumen['puntuacion_calidad']),
+                        _kpi('Anomalías', resumen['anomalias_detectadas']),
+                        _kpi('Tendencia', resumen['tendencia']),
+                        _kpi('Hallazgos', resumen['hallazgos']),
+                    ],
+                },
+                _tabla(['Severidad', 'Hallazgo', 'Detalle', 'Acción'], filas),
+            ),
+            'enlaces': [{'etiqueta': 'Abrir hallazgos', 'to': '/admin/iot?tab=hallazgos'}],
+        },
+    }
+
+
+def _respuesta_deteccion(datos: dict) -> dict:
+    deteccion = datos['deteccion']
+    filas = [
+        [
+            item['score'],
+            item['modulo'],
+            item['fecha_captura'],
+            f"{item['latencia_ms']} ms",
+            f"{item['memoria_libre_kb']} KB",
+            '; '.join(item['motivos']),
+        ]
+        for item in deteccion['anomalias'][:10]
+    ]
+    return {
+        'accion': 'detectar_anomalias',
+        'respuesta': (
+            f"Detección robusta ({datos['periodo']['etiqueta']}): "
+            f"{deteccion['total_anomalias']} anomalías en "
+            f"{deteccion['total_evaluados']} registros "
+            f"({deteccion['porcentaje_anomalias']}%).\n"
+            f"Método: {deteccion['metodo']} · umbral {deteccion['umbral']}."
+        ),
+        'datos': {
+            **datos,
+            'visualizaciones': _visualizaciones(
+                {
+                    'tipo': 'kpi',
+                    'titulo': 'Detección de anomalías',
+                    'items': [
+                        _kpi('Anomalías', deteccion['total_anomalias']),
+                        _kpi('Evaluados', deteccion['total_evaluados']),
+                        _kpi('Porcentaje', deteccion['porcentaje_anomalias'], '%'),
+                        _kpi('Umbral', deteccion['umbral']),
+                    ],
+                },
+                _tabla(
+                    ['Score', 'Módulo', 'Fecha', 'Latencia', 'Memoria', 'Motivo'],
+                    filas,
+                ),
+            ),
+            'enlaces': [{'etiqueta': 'Ver hallazgos', 'to': '/admin/iot?tab=hallazgos'}],
+        },
+    }
+
+
+def _respuesta_evaluacion(datos: dict) -> dict:
+    metricas = datos['metricas']
+    matriz = datos['matriz_confusion']
+    filas = [
+        ['Positivo', matriz['verdaderos_positivos'], matriz['falsos_positivos']],
+        ['Negativo', matriz['falsos_negativos'], matriz['verdaderos_negativos']],
+    ]
+    return {
+        'accion': 'evaluar_detector',
+        'respuesta': (
+            'Evaluación del detector sobre un dataset sintético etiquetado:\n'
+            f"Precisión: {metricas['precision']}\n"
+            f"Recall: {metricas['recall']}\n"
+            f"F1: {metricas['f1']}\n"
+            f"Exactitud: {metricas['exactitud']}\n"
+            'No es una validación con datos reales etiquetados.'
+        ),
+        'datos': {
+            **datos,
+            'visualizaciones': _visualizaciones(
+                {
+                    'tipo': 'kpi',
+                    'titulo': 'Evaluación del detector',
+                    'items': [
+                        _kpi('Precisión', metricas['precision']),
+                        _kpi('Recall', metricas['recall']),
+                        _kpi('F1', metricas['f1']),
+                        _kpi('Exactitud', metricas['exactitud']),
+                    ],
+                },
+                _tabla(
+                    ['Real \\ Predicho', 'Positivo', 'Negativo'],
+                    filas,
+                ),
+            ),
+            'enlaces': [{'etiqueta': 'Ver evaluación', 'to': '/admin/iot?tab=evaluacion'}],
+        },
+    }
+
+
 def _respuesta_telemetria(datos: dict) -> dict:
     filas = [
         [
@@ -615,6 +802,27 @@ def responder(mensaje: str, es_admin: bool = False) -> dict:
     periodo_kwargs = _kwargs_periodo(parametros)
     modulo = parametros.get('modulo')
     id_dispositivo = parametros.get('id_dispositivo')
+
+    if intencion == 'hallazgos_ecbd':
+        datos = analizar_periodo(
+            **periodo_kwargs, modulo=modulo, id_dispositivo=id_dispositivo
+        )
+        return _respuesta_hallazgos(datos)
+
+    if intencion == 'calidad_datos':
+        datos = calidad_periodo(
+            **periodo_kwargs, modulo=modulo, id_dispositivo=id_dispositivo
+        )
+        return _respuesta_calidad(datos)
+
+    if intencion == 'detectar_anomalias':
+        datos = analizar_periodo(
+            **periodo_kwargs, modulo=modulo, id_dispositivo=id_dispositivo
+        )
+        return _respuesta_deteccion(datos)
+
+    if intencion == 'evaluar_detector':
+        return _respuesta_evaluacion(evaluar_detector())
 
     if intencion == 'kpis_ecbd':
         datos = obtener_kpis_ecbd(
