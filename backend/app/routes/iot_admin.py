@@ -14,7 +14,6 @@ from flask_login import current_user
 from flask_wtf.csrf import generate_csrf, validate_csrf
 from wtforms.validators import ValidationError
 
-from app.extensions import db
 from app.services.auditoria_service import listar_auditoria, registrar_auditoria
 from app.services.ecbd_analitica import (
     consultar_telemetria,

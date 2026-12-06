@@ -2,7 +2,6 @@
 
 import hashlib
 import unittest
-from datetime import datetime, timedelta
 
 from app import create_app
 from app.auth.models import Usuario

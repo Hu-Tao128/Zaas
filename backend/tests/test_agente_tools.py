@@ -24,7 +24,7 @@ class AgenteToolsTest(unittest.TestCase):
     def setUp(self):
         self.app = create_app(TestConfig)
         login_manager.session_protection = None
-        self.client = app_client = self.app.test_client()
+        self.client = self.app.test_client()
 
         with self.app.app_context():
             db.session.add_all([
