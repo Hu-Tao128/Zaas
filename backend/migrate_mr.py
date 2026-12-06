@@ -86,6 +86,11 @@ INDICES_UNICOS = [
 
 INDICES_ADICIONALES = [
     "CREATE INDEX IF NOT EXISTS idx_contrato_id_rechazado_por ON contrato (id_rechazado_por)",
+    "CREATE INDEX IF NOT EXISTS ix_telemetria_ecbd_fecha_captura ON telemetria_ecbd (fecha_captura)",
+    "CREATE INDEX IF NOT EXISTS ix_telemetria_ecbd_modulo_fecha ON telemetria_ecbd (modulo_evaluado, fecha_captura)",
+    "CREATE INDEX IF NOT EXISTS ix_telemetria_ecbd_dispositivo_fecha ON telemetria_ecbd (id_dispositivo, fecha_captura)",
+    "CREATE INDEX IF NOT EXISTS ix_dispositivo_iot_ultimo_ping ON dispositivo_iot (ultimo_ping)",
+    "CREATE INDEX IF NOT EXISTS ix_auditoria_agente_usuario_fecha ON auditoria_agente (id_usuario, fecha)",
 ]
 
 # FKs que el esquema original de Supabase no tenía para columnas nuevas.
