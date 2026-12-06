@@ -176,6 +176,7 @@ def obtener_tendencia_latencia(periodo='semana', desde=None, hasta=None,
         db.select(
             db.func.date(TelemetriaECBD.fecha_captura).label('fecha'),
             db.func.avg(TelemetriaECBD.latencia_ms).label('latencia'),
+            db.func.count(TelemetriaECBD.latencia_ms).label('latencia_registros'),
             db.func.count(TelemetriaECBD.id_registro).label('registros'),
             db.func.sum(
                 case(
@@ -203,8 +204,9 @@ def obtener_tendencia_latencia(periodo='semana', desde=None, hasta=None,
         actual['registros'] += int(fila.registros or 0)
         actual['anomalias'] += int(fila.anomalias or 0)
         if fila.latencia is not None:
-            actual['latencia_suma'] += float(fila.latencia) * int(fila.registros or 0)
-            actual['latencia_registros'] += int(fila.registros or 0)
+            con_latencia = int(fila.latencia_registros or 0)
+            actual['latencia_suma'] += float(fila.latencia) * con_latencia
+            actual['latencia_registros'] += con_latencia
 
     puntos = []
     for clave, etiqueta in _cubetas_tendencia(info):
